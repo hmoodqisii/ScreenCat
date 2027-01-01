@@ -10,15 +10,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from action_poses import NEW_ACTIONS, NEW_COUNTS
+from extended_pack import EXT_ACTIONS, EXT_COUNTS
 
 ROOT = Path(__file__).resolve().parents[1]
 MOVE = ["walk_right", "walk_left", "walk_up", "walk_down", "jump", "turn"]
 ACT = ["sit", "sleep", "groom", "play", "peek", "island_jump", "happy", "chase", "charge"]
-EXTRA = ["lick", "stretch", "lie"]
+EXTRA = ["lick", "stretch", "lie", "struggle", "bored", "fall", "land"]
 COUNTS = {
     "walk_right": 6, "walk_left": 6, "walk_up": 4, "walk_down": 4, "jump": 6, "turn": 4,
     "sit": 6, "sleep": 8, "groom": 6, "play": 6, "peek": 6, "island_jump": 6,
     "happy": 4, "chase": 4, "charge": 4, "lick": 6, "stretch": 6, "lie": 6,
+    "struggle": 4, "bored": 4, "fall": 4, "land": 4,
 }
 CATS = ("orange", "black", "white", "luna", "qamar")
 
@@ -53,6 +55,33 @@ def main():
                 p = root / f"{name}_{i:02d}.png"
                 check(p.is_file() and p.stat().st_size > 50, f"new frame {cat}/{name}_{i:02d}.png")
         check(len(NEW_ACTIONS) >= 50, f"at least 50 new actions ({len(NEW_ACTIONS)})")
+        for name, n in EXT_COUNTS.items():
+            for i in range(n):
+                p = root / f"{name}_{i:02d}.png"
+                check(p.is_file() and p.stat().st_size > 50, f"extended frame {cat}/{name}_{i:02d}.png")
+            sheet = ROOT / "assets/sprites" / cat / f"{name}.png"
+            check(sheet.is_file(), f"sheet {cat}/{name}.png")
+            if sheet.is_file():
+                from PIL import Image
+                im = Image.open(sheet).convert("RGBA")
+                check(im.size[1] == 68, f"sheet height {cat}/{name}")
+                px = im.load()
+                edge = any(px[x, 0][3] or px[x, im.size[1] - 1][3] for x in range(im.size[0])) or any(
+                    px[0, y][3] or px[im.size[0] - 1, y][3] for y in range(im.size[1])
+                )
+                check(not edge, f"sheet border clear {cat}/{name}")
+                check(im.size[0] == 2 + n * 66, f"sheet width matches {n} frames {cat}/{name}")
+        check(len(EXT_ACTIONS) >= 80, f"extended action count ({len(EXT_ACTIONS)})")
+        allowed = set()
+        sample = Image.open(root / "belly_lie_00.png").convert("RGBA")
+        for pix in sample.getdata():
+            if pix[3]:
+                allowed.add(pix)
+        for name in ("fall_back", "face_happy", "play_swat", "belly_touch_grab_hand"):
+            im = Image.open(root / f"{name}_00.png").convert("RGBA")
+            extra = {pix for pix in im.getdata() if pix[3] and pix not in allowed}
+            # A pose may use a subset, but it must not introduce a new body color.
+            check(len(extra) <= 2, f"palette stays consistent {cat}/{name} extra={len(extra)}")
 
     repo = json.loads((ROOT / "repo.json").read_text(encoding="utf-8"))
     check(isinstance(repo.get("packages"), list) and repo["packages"], "repo.json packages list")
@@ -79,7 +108,10 @@ def main():
     check(prefs["enabled"]["default"] is False, "enabled defaults off")
     check(prefs["resumeAfterInject"]["default"] is False, "resume after inject defaults off")
     check(prefs["panic"]["default"] is False, "panic defaults off")
-    check(prefs["cat"]["options"] == ["orange", "black", "white", "luna", "qamar"], "five cat choices")
+    check(prefs["cat"]["options"] == ["orange · برتقالي", "black · أسود", "white · أبيض", "luna · لونا", "qamar · قمر"], "five cat choices with Arabic names")
+    check(prefs["playMode"]["default"] is False, "play mode defaults off")
+    check(prefs["arabic"]["default"] is False, "arabic defaults off")
+    check(prefs["preset"]["options"] == ["calm · هادئ", "playful · مرح", "tiktok · تيك توك"], "calm playful tiktok presets")
     check(prefs["volumeLick"]["default"] is True, "volume lick defaults on")
 
     for label, src in [("tweak.js", (ROOT / "tweaks/ScreenCat/tweak.js").read_text(encoding="utf-8")),

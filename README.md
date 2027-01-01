@@ -26,21 +26,23 @@ Each cat has its own 30 movement frames and 50 action frames, plus lick / stretc
 ## Add the source
 
 1. jinsb → **Sources** → add `https://hmoodqisii.github.io/ScreenCat`
-2. Install **ScreenCat 1.2.0**
+2. Install **ScreenCat 1.5.0**
 3. Tap **Inject**
 4. Turn on **Enable ScreenCat**
 
-Until this branch is merged, GitHub Pages still serves `main` (1.1.1). After merge, refresh the source in jinsb. The 1.1.1 device log and the bridge audit are in `docs/AUDIT.md`.
+GitHub Pages serves `main`. This 1.3.0 branch is not on Pages until it is merged. Refresh the source in jinsb after a merge.
+
+Settings labels are bilingual. jinsb draws them from the package and cannot swap the page when **العربية / Arabic** changes. Cat choices include برتقالي، أسود، أبيض، لونا، قمر. **Play Mode / وضع اللعب** keeps the cat moving and bounces it off ScreenCat’s own top overlay. It does not change the real Dynamic Island. Device behavior of 1.3.0 is untested here.
 
 ## Gesture map
 
 | Gesture | Result |
 |---|---|
-| 1 tap on the cat | heart |
-| 2 taps on the cat | playful mode around the screen |
+| 1 tap on the cat | heart, or a belly-touch reaction if the cat is lying belly-down |
+| 2 taps on the cat | short playful burst around the screen |
 | 5 taps on the cat | full stop, same idea as Panic Mode |
 | 4 taps on the top-center / Island area | show the cat again **only if it was hidden**, not after a 5-tap stop or Panic |
-| long-press the cat | chase the finger |
+| long-press the cat | carry the cat; it follows the finger, struggles, then slips free and falls |
 
 After a 5-tap full stop or Panic Mode, turn **Enable ScreenCat** off and on (or turn Panic off) to start again. Changing speed or size does **not** restart it.
 

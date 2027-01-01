@@ -16,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from action_poses import NEW_COUNTS
+from extended_pack import EXT_COUNTS
 
 ROOT = Path(__file__).resolve().parents[1]
 TWEAK = ROOT / "tweaks" / "ScreenCat"
@@ -47,8 +48,11 @@ ACT = {
     "sit": 6, "sleep": 8, "groom": 6, "play": 6, "peek": 6,
     "island_jump": 6, "happy": 4, "chase": 4, "charge": 4
 }
-EXTRA = {"lick": 6, "stretch": 6, "lie": 6}
-ANIMS = {**MOVE, **ACT, **EXTRA, **NEW_COUNTS}
+EXTRA = {"lick": 6, "stretch": 6, "lie": 6, "struggle": 4, "bored": 4, "fall": 4, "land": 4}
+# Sheets keep 4 frames. The jinsb package embeds 3 extended frames per action so the
+# JSON stays under the 2 MB package limit. Runtime reads the embedded frame count.
+EXT_EMBED = {name: min(3, count) for name, count in EXT_COUNTS.items()}
+ANIMS = {**MOVE, **ACT, **EXTRA, **NEW_COUNTS, **EXT_EMBED}
 CAT_IDS = ("orange", "black", "white", "luna", "qamar")
 
 
@@ -58,7 +62,7 @@ def embed_script() -> str:
     for cat in CAT_IDS:
         sprites[cat] = load_group(ASSETS / "sprites" / "cats" / cat, list(ANIMS), ANIMS)
     accessories = {name: b64(ASSETS / "accessories" / f"{name}.png") for name in ("beanie", "party", "santa")}
-    particles = {name: b64(ASSETS / "particles" / f"{name}.png") for name in ("heart", "zzz", "spark")}
+    particles = {name: b64(ASSETS / "particles" / f"{name}.png") for name in ("heart", "zzz", "spark", "shadow")}
     script = script.replace("const SPRITES = {};", "const SPRITES = " + json.dumps(sprites, separators=(",", ":")) + ";")
     script = script.replace("const ACCESSORIES = {};", "const ACCESSORIES = " + json.dumps(accessories, separators=(",", ":")) + ";")
     script = script.replace("const PARTICLES = {};", "const PARTICLES = " + json.dumps(particles, separators=(",", ":")) + ";")

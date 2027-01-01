@@ -1,6 +1,6 @@
 # ScreenCat actions
 
-ScreenCat 1.2.0. Every cat can play every action. Frequency is the personality weight in `tweak.js` (`NEW_ACTIONS`). A higher weight means the action is chosen more often when the cat is not walking. Walking between actions is required, so actions do not pin the cat in one place.
+ScreenCat 1.5.0. The extended pack is listed in `assets/sprites/manifest.json`. Sheets live at `assets/sprites/<cat>/<action>.png`. The phone package embeds 3 of the 4 generated frames for each new action so the JSON stays under 2 MB. Every cat can play every action. Frequency is the personality weight in `tweak.js` (`NEW_ACTIONS`). A higher weight means the action is chosen more often when the cat is not walking. Walking between actions is required, so actions do not pin the cat in one place.
 
 Weights: orange is the most active, Luna is gentler but still walks to a new spot after each action.
 
@@ -79,3 +79,9 @@ Weights: orange is the most active, Luna is gentler but still walks to a new spo
 68. **Walk in a circle** (`circle_walk`) / يمشي في دائرة — Walks a small circle. Travels while playing. Cats: orange, black, white, Luna, Qamar. Frames: 6. How often: personality weight in `NEW_ACTIONS`.
 
 Total listed actions: 68. New actions: 54.
+
+## Extended pack
+
+80 new actions, 4 generated frames each, for all five cats. Groups: fall, belly, belly touch, finger play, faces, and misc. A single tap while the cat is belly-down plays a belly-touch action. Two taps, five taps, the top-center recovery taps, long-press carry, and Panic stay the same.
+
+The sheets and manifest are the full art pack. The installable package embeds 3 frames per new action because embedding all 4 frames made the JSON larger than 2 MB.

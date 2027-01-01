@@ -6,12 +6,12 @@
   {
    "id": "screen-cat",
    "name": "ScreenCat",
-   "version": "1.2.0",
+   "version": "1.5.0",
    "author": "ScreenCat",
    "description": "Five pixel cats on SpringBoard. Off until you enable one.",
    "section": "SpringBoard",
-   "file": "packages/screen-cat-1.2.0.json",
-   "sha256": "607fbcf0f873f4d9dc845a6dbdf387e075cbb8c57e4ffc6c82d24ab525d9913a",
+   "file": "packages/screen-cat-1.5.0.json",
+   "sha256": "9d16a780dcae9ebf2bd4254981569dd3222c90a86c86a883fff0b0c577d35a2a",
    "icon": "icons/screen-cat.png"
   }
  ]

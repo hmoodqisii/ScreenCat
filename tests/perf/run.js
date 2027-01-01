@@ -175,7 +175,7 @@ function scenarioFrameLoad() {
   const pack = vm.runInContext("SPRITES.orange", bridge._context);
   let frames = 0;
   for (const name of Object.keys(pack)) frames += pack[name].length;
-  const expected = 5 * frames + 3 + 3;
+  const expected = 5 * frames + 3 + 4;
   record(
     "frame load 5 cats",
     ms <= BUDGETS.frameLoadMs && decoded >= expected,
@@ -222,7 +222,7 @@ function scenarioGestures() {
 
 function scenarioVolumeStress() {
   const original = 0.4375;
-  const bridge = createBridge({ ...DEVICES[2], volume: original, prefs: { resumeAfterInject: true, volumeLick: true, islandReact: false, nightSleep: false } });
+  const bridge = createBridge({ ...DEVICES[2], volume: original, prefs: { resumeAfterInject: true, volumeLick: true, realVolume: true, islandReact: false, nightSleep: false } });
   const context = {
     console, Date, Math: Object.create(Math), Number, String, JSON, Array, Object,
     ...bridge.contextExtras(),
@@ -334,6 +334,221 @@ function scenarioRoam() {
   return { ok, report };
 }
 
+function scenarioPlayMode() {
+  const report = [];
+  let ok = true;
+  for (const device of DEVICES) {
+    const bridge = boot(device, {
+      resumeAfterInject: true,
+      playMode: true,
+      nightSleep: true,
+      islandReact: true,
+      volumeLick: false,
+      batteryReact: false,
+      particles: true,
+      size: 64,
+      cat: "orange · برتقالي",
+    });
+    enable(bridge);
+    bridge.advance(160);
+    const cols = 4, rows = 6;
+    const seen = new Set();
+    let still = 0, maxStill = 0;
+    let lastX = null, lastY = null;
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    const ticks = Math.round((3 * 60 * 1000) / 80);
+    const samples = [];
+    for (let i = 0; i < ticks; i++) {
+      bridge.advance(80, (dt) => samples.push(dt));
+      const px = vm.runInContext("x", bridge._context);
+      const py = vm.runInContext("y", bridge._context);
+      if (lastX !== null && Math.abs(px - lastX) < 0.6 && Math.abs(py - lastY) < 0.6) still++;
+      else still = 0;
+      if (still > maxStill) maxStill = still;
+      lastX = px; lastY = py;
+      minX = Math.min(minX, px); maxX = Math.max(maxX, px);
+      minY = Math.min(minY, py); maxY = Math.max(maxY, py);
+      const cx = Math.max(0, Math.min(cols - 1, Math.floor((px / device.width) * cols)));
+      const cy = Math.max(0, Math.min(rows - 1, Math.floor((py / device.height) * rows)));
+      seen.add(cx + "," + cy);
+    }
+    const stillSec = (maxStill * 80) / 1000;
+    const coverage = seen.size / (cols * rows);
+    const spanX = (maxX - minX) / device.width;
+    const spanY = (maxY - minY) / device.height;
+    const bumps = bridge.state.logs.filter((l) => l.includes("island bump")).length;
+    const p95 = percentile(samples, 95);
+    const pass = stillSec <= 3.0 && coverage >= 0.70 && spanX >= 0.60 && spanY >= 0.70 && bumps >= 1
+      && p95 <= BUDGETS.tickP95Ms && Math.max(...samples) <= BUDGETS.tickMaxMs;
+    if (!pass) ok = false;
+    const line = `${device.name} still=${stillSec.toFixed(2)}s coverage=${(coverage * 100).toFixed(0)}% spanX=${(spanX * 100).toFixed(0)}% spanY=${(spanY * 100).toFixed(0)}% bumps=${bumps} p95=${p95.toFixed(3)}ms`;
+    report.push(line);
+    record("play mode " + device.name, pass, line);
+
+    for (let i = 0; i < 5; i++) bridge.fireGesture("screencat-cat");
+    const stopped = bridge.state.logs.some((l) => l.includes("full stop"));
+    bridge.setPref("enabled", false);
+    bridge.setPref("enabled", true);
+    bridge.setPref("playMode", true);
+    bridge.advance(240);
+    bridge.setPref("panic", true);
+    const panicGone = bridge.liveTimers().length === 0;
+    bridge.setPref("panic", false);
+    bridge.setPref("enabled", false);
+    const disabled = bridge.liveTimers().length === 0;
+    const safety = stopped && panicGone && disabled;
+    if (!safety) ok = false;
+    record("play mode safety " + device.name, safety, `fiveTap=${stopped} panicTimers=${panicGone} disableTimers=${disabled}`);
+  }
+  return { ok, report };
+}
+
+function entropy(counts) {
+  const total = Object.values(counts).reduce((a, b) => a + b, 0) || 1;
+  let h = 0;
+  for (const n of Object.values(counts)) {
+    const p = n / total;
+    if (p > 0) h -= p * Math.log2(p);
+  }
+  return h;
+}
+
+function scenarioInteractions() {
+  const report = [];
+  let ok = true;
+  for (const device of DEVICES) {
+    const bridge = boot(device, {
+      resumeAfterInject: true, nightSleep: false, islandReact: false, volumeLick: false,
+      batteryReact: false, particles: true, chaseFinger: false, provocation: false, size: 64,
+    });
+    enable(bridge);
+    bridge.advance(200);
+    bridge.setPan(device.width * 0.62, device.height * 0.40);
+    bridge.fireGesture("screencat-hold", { state: 1 });
+    bridge.fireGesture("screencat-pan", { state: 2 });
+    bridge.advance(160);
+    const cx = vm.runInContext("x + catSize()/2", bridge._context);
+    const cy = vm.runInContext("y + catSize()/2", bridge._context);
+    const follow = Math.abs(cx - device.width * 0.62) < 8 && Math.abs(cy - device.height * 0.40) < 8;
+    const struggle = vm.runInContext("anim", bridge._context) === "struggle";
+    bridge.advance(80 * 16);
+    const bored = vm.runInContext("anim", bridge._context) === "bored" || bridge.state.logs.some((l) => l.includes("carry"));
+    bridge.advance(80 * 40);
+    const escaped = bridge.state.logs.some((l) => l.includes("slipped free"));
+    for (let i = 0; i < 40 && vm.runInContext("falling", bridge._context); i++) bridge.advance(80);
+    const landedY = vm.runInContext("y", bridge._context);
+    const rest = vm.runInContext("homeRestY()", bridge._context);
+    const landed = Math.abs(landedY - rest) < 3 && bridge.state.logs.some((l) => l.includes("landed on home bar"));
+
+    vm.runInContext("x = homeBarRect()[0]; y = homeBarRect()[1] - catSize() + 4; carrying = true; dropProtest = false;", bridge._context);
+    bridge.fireGesture("screencat-hold", { state: 3 });
+    for (let i = 0; i < 50 && !bridge.state.logs.some((l) => l.includes("home bar protest")); i++) bridge.advance(80);
+    const protest = bridge.state.logs.some((l) => l.includes("home bar protest"));
+
+    const pass = follow && struggle && bored && escaped && landed && protest;
+    if (!pass) ok = false;
+    const line = `${device.name} follow=${follow} struggle=${struggle} bored=${bored} escape=${escaped} landY=${landedY.toFixed(1)} rest=${rest.toFixed(1)} protest=${protest}`;
+    report.push(line);
+    record("carry fall " + device.name, pass, line);
+  }
+
+  const visual = boot(DEVICES[1], { resumeAfterInject: true, provocation: true, realVolume: false, volumeLick: true, nightSleep: false, islandReact: false });
+  enable(visual);
+  const beforeVol = visual.state.volume;
+  vm.runInContext("startProvoke('volume')", visual._context);
+  visual.advance(80 * 20);
+  const midVol = visual.state.volume;
+  visual.advance(80 * 40);
+  const visualGone = visual.liveViews().every((v) => v.__cls !== "UIView" || v._hidden || (v._frame && v._frame[2] > 100));
+  const visualOk = Math.abs(midVol - beforeVol) < 1e-9 && Math.abs(visual.state.volume - beforeVol) < 1e-9 && visual.state.logs.some((l) => l.includes("volume visual restored"));
+  record("provocation volume visual", visualOk, `volume ${beforeVol} -> ${visual.state.volume} restoredLog=${visual.state.logs.some((l) => l.includes("volume visual restored"))}`);
+  if (!visualOk) ok = false;
+
+  const real = createBridge({ ...DEVICES[1], volume: 0.5, prefs: { resumeAfterInject: true, provocation: true, realVolume: true, volumeLick: true, nightSleep: false } });
+  const realCtx = { console, Date, Math, Number, String, JSON, Array, Object, ...real.contextExtras() };
+  vm.createContext(realCtx);
+  vm.runInContext(loadScript(), realCtx);
+  real.setPref("enabled", true);
+  real.advance(160);
+  vm.runInContext("startProvoke('volume')", realCtx);
+  real.advance(80 * 4);
+  const dipped = real.state.volume < 0.5;
+  real.advance(80 * 60);
+  const restored = Math.abs(real.state.volume - 0.5) < 1e-9;
+  record("provocation real volume restore", dipped && restored, `dipped=${dipped} final=${real.state.volume}`);
+  if (!(dipped && restored)) ok = false;
+
+  const net = boot(DEVICES[3], { resumeAfterInject: true, provocation: true, nightSleep: false, islandReact: false, particles: true });
+  enable(net);
+  vm.runInContext("startProvoke('network')", net._context);
+  net.advance(80 * 30);
+  const snapped = net.state.logs.some((l) => l.includes("network snap"));
+  net.advance(80 * 40);
+  const propsLeft = vm.runInContext("propViews.length", net._context);
+  const netOk = snapped && propsLeft === 0;
+  record("network snap overlay removed", netOk, `snapped=${snapped} propsLeft=${propsLeft}`);
+  if (!netOk) ok = false;
+
+  const mind = boot(DEVICES[1], { resumeAfterInject: true, nightSleep: false, islandReact: true, volumeLick: false, batteryReact: false, provocation: false, particles: false });
+  enable(mind);
+  const counts = {};
+  let prev = "";
+  let repeats = 0;
+  for (let i = 0; i < 1800; i++) {
+    mind.advance(80);
+    const anim = vm.runInContext("anim", mind._context);
+    if (anim !== prev) {
+      if (anim === prev) repeats++;
+      counts[anim] = (counts[anim] || 0) + 1;
+      prev = anim;
+    }
+  }
+  // Back-to-back check uses the action chosen by noteAction/lastAct transitions.
+  let last = "";
+  let backToBack = 0;
+  let serial = 0;
+  const mind2 = boot(DEVICES[2], { resumeAfterInject: true, nightSleep: false, islandReact: false, volumeLick: false, batteryReact: false, particles: false });
+  enable(mind2);
+  for (let i = 0; i < 1200; i++) {
+    mind2.advance(80);
+    const nowSerial = vm.runInContext("actSerial", mind2._context);
+    const act = vm.runInContext("lastAct", mind2._context);
+    if (nowSerial !== serial) {
+      if (last && act === last && act.indexOf("walk") !== 0) backToBack++;
+      last = act;
+      serial = nowSerial;
+    }
+  }
+  const h = entropy(counts);
+  const variety = h >= 2.2 && backToBack === 0 && Object.keys(counts).length >= 6;
+  record("mood variety", variety, `entropy=${h.toFixed(2)} actions=${Object.keys(counts).length} backToBack=${backToBack}`);
+  if (!variety) ok = false;
+
+  const grab = boot(DEVICES[3], { resumeAfterInject: true, nightSleep: false, islandReact: false, volumeLick: false, batteryReact: false });
+  const pill = grab.addNamedView("SBHomeGrabberView", [140, 880, 134, 5]);
+  enable(grab);
+  grab.advance(200);
+  pill._frame = [140, 820, 134, 5];
+  grab.advance(160);
+  const jumped = grab.state.logs.some((l) => l.includes("home bar jump"));
+  record("home bar jump signal", jumped, `jumpLog=${jumped}`);
+  if (!jumped) ok = false;
+
+  const belly = boot(DEVICES[1], { resumeAfterInject: true, nightSleep: false, islandReact: false, volumeLick: false, batteryReact: false, particles: false });
+  enable(belly);
+  belly.advance(160);
+  vm.runInContext("anim = 'belly_lie'; stateUntil = tickCount + 40;", belly._context);
+  belly.fireGesture("screencat-cat");
+  belly.advance(80 * 10);
+  const bellyTap = belly.state.logs.some((l) => l.includes("belly touch"));
+  for (let i = 0; i < 5; i++) belly.fireGesture("screencat-cat");
+  const bellyStop = belly.state.logs.some((l) => l.includes("full stop"));
+  record("belly touch keeps stop gesture", bellyTap && bellyStop, `bellyTap=${bellyTap} fiveTapStop=${bellyStop}`);
+  if (!(bellyTap && bellyStop)) ok = false;
+
+  return { ok, report };
+}
+
 function scenarioTeardown() {
   const bridge = boot(DEVICES[3], { resumeAfterInject: true });
   const hooksAfterStart = bridge.state.hooks.length;
@@ -370,6 +585,8 @@ async function main() {
     prefs: scenarioPrefStorm(),
     teardown: scenarioTeardown(),
     roam: scenarioRoam(),
+    playMode: scenarioPlayMode(),
+    interactions: scenarioInteractions(),
   };
 
   if (summary.tick.maxCalls > BUDGETS.maxBridgeCallsPerTick) {

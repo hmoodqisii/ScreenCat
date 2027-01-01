@@ -1,0 +1,734 @@
+{
+ "frameWidth": 64,
+ "frameHeight": 64,
+ "sheetPadding": 2,
+ "cats": [
+  "orange",
+  "black",
+  "white",
+  "luna",
+  "qamar"
+ ],
+ "actions": [
+  {
+   "name": "fall_back",
+   "frames": 4,
+   "fps": 8,
+   "loop": false,
+   "view": "side",
+   "group": "fall",
+   "sheet": "{cat}/fall_back.png"
+  },
+  {
+   "name": "fall_face",
+   "frames": 4,
+   "fps": 8,
+   "loop": false,
+   "view": "front",
+   "group": "fall",
+   "sheet": "{cat}/fall_face.png"
+  },
+  {
+   "name": "slide_floor",
+   "frames": 4,
+   "fps": 10,
+   "loop": false,
+   "view": "side",
+   "group": "fall",
+   "sheet": "{cat}/slide_floor.png"
+  },
+  {
+   "name": "trip_walk",
+   "frames": 4,
+   "fps": 10,
+   "loop": false,
+   "view": "side",
+   "group": "fall",
+   "sheet": "{cat}/trip_walk.png"
+  },
+  {
+   "name": "wobble_fall",
+   "frames": 4,
+   "fps": 8,
+   "loop": false,
+   "view": "front",
+   "group": "fall",
+   "sheet": "{cat}/wobble_fall.png"
+  },
+  {
+   "name": "jump_fail",
+   "frames": 4,
+   "fps": 10,
+   "loop": false,
+   "view": "side",
+   "group": "fall",
+   "sheet": "{cat}/jump_fail.png"
+  },
+  {
+   "name": "fall_height",
+   "frames": 4,
+   "fps": 8,
+   "loop": false,
+   "view": "side",
+   "group": "fall",
+   "sheet": "{cat}/fall_height.png"
+  },
+  {
+   "name": "roll_after_fall",
+   "frames": 4,
+   "fps": 10,
+   "loop": false,
+   "view": "side",
+   "group": "fall",
+   "sheet": "{cat}/roll_after_fall.png"
+  },
+  {
+   "name": "lie_surprised",
+   "frames": 4,
+   "fps": 6,
+   "loop": false,
+   "view": "side",
+   "group": "fall",
+   "sheet": "{cat}/lie_surprised.png"
+  },
+  {
+   "name": "get_up_slow",
+   "frames": 4,
+   "fps": 6,
+   "loop": false,
+   "view": "side",
+   "group": "fall",
+   "sheet": "{cat}/get_up_slow.png"
+  },
+  {
+   "name": "head_shake_balance",
+   "frames": 4,
+   "fps": 8,
+   "loop": false,
+   "view": "front",
+   "group": "fall",
+   "sheet": "{cat}/head_shake_balance.png"
+  },
+  {
+   "name": "sit_unbothered",
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "view": "front",
+   "group": "fall",
+   "sheet": "{cat}/sit_unbothered.png"
+  },
+  {
+   "name": "belly_lie",
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "view": "side",
+   "group": "belly",
+   "sheet": "{cat}/belly_lie.png"
+  },
+  {
+   "name": "belly_stretch",
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "view": "side",
+   "group": "belly",
+   "sheet": "{cat}/belly_stretch.png"
+  },
+  {
+   "name": "belly_head_up",
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "view": "side",
+   "group": "belly",
+   "sheet": "{cat}/belly_head_up.png"
+  },
+  {
+   "name": "belly_head_down",
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "view": "side",
+   "group": "belly",
+   "sheet": "{cat}/belly_head_down.png"
+  },
+  {
+   "name": "belly_sleep",
+   "frames": 4,
+   "fps": 4,
+   "loop": true,
+   "view": "side",
+   "group": "belly",
+   "sheet": "{cat}/belly_sleep.png"
+  },
+  {
+   "name": "belly_ear_twitch",
+   "frames": 4,
+   "fps": 8,
+   "loop": true,
+   "view": "side",
+   "group": "belly",
+   "sheet": "{cat}/belly_ear_twitch.png"
+  },
+  {
+   "name": "belly_tail_swish",
+   "frames": 4,
+   "fps": 8,
+   "loop": true,
+   "view": "side",
+   "group": "belly",
+   "sheet": "{cat}/belly_tail_swish.png"
+  },
+  {
+   "name": "belly_look",
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "view": "three-quarter",
+   "group": "belly",
+   "sheet": "{cat}/belly_look.png"
+  },
+  {
+   "name": "belly_yawn",
+   "frames": 4,
+   "fps": 6,
+   "loop": false,
+   "view": "side",
+   "group": "belly",
+   "sheet": "{cat}/belly_yawn.png"
+  },
+  {
+   "name": "belly_try_up",
+   "frames": 4,
+   "fps": 6,
+   "loop": false,
+   "view": "side",
+   "group": "belly",
+   "sheet": "{cat}/belly_try_up.png"
+  },
+  {
+   "name": "belly_roll_side",
+   "frames": 4,
+   "fps": 8,
+   "loop": false,
+   "view": "side",
+   "group": "belly",
+   "sheet": "{cat}/belly_roll_side.png"
+  },
+  {
+   "name": "belly_bored",
+   "frames": 4,
+   "fps": 5,
+   "loop": true,
+   "view": "side",
+   "group": "belly",
+   "sheet": "{cat}/belly_bored.png"
+  },
+  {
+   "name": "belly_curious",
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "view": "three-quarter",
+   "group": "belly",
+   "sheet": "{cat}/belly_curious.png"
+  },
+  {
+   "name": "belly_touch_look",
+   "frames": 4,
+   "fps": 8,
+   "loop": false,
+   "view": "three-quarter",
+   "group": "belly_touch",
+   "sheet": "{cat}/belly_touch_look.png"
+  },
+  {
+   "name": "belly_touch_ear",
+   "frames": 4,
+   "fps": 8,
+   "loop": false,
+   "view": "side",
+   "group": "belly_touch",
+   "sheet": "{cat}/belly_touch_ear.png"
+  },
+  {
+   "name": "belly_touch_blink",
+   "frames": 4,
+   "fps": 6,
+   "loop": false,
+   "view": "front",
+   "group": "belly_touch",
+   "sheet": "{cat}/belly_touch_blink.png"
+  },
+  {
+   "name": "belly_touch_kick",
+   "frames": 4,
+   "fps": 10,
+   "loop": false,
+   "view": "side",
+   "group": "belly_touch",
+   "sheet": "{cat}/belly_touch_kick.png"
+  },
+  {
+   "name": "belly_touch_puzzled",
+   "frames": 4,
+   "fps": 6,
+   "loop": false,
+   "view": "front",
+   "group": "belly_touch",
+   "sheet": "{cat}/belly_touch_puzzled.png"
+  },
+  {
+   "name": "belly_touch_surprise",
+   "frames": 4,
+   "fps": 8,
+   "loop": false,
+   "view": "front",
+   "group": "belly_touch",
+   "sheet": "{cat}/belly_touch_surprise.png"
+  },
+  {
+   "name": "belly_touch_tail",
+   "frames": 4,
+   "fps": 10,
+   "loop": false,
+   "view": "side",
+   "group": "belly_touch",
+   "sheet": "{cat}/belly_touch_tail.png"
+  },
+  {
+   "name": "belly_touch_grab_hand",
+   "frames": 4,
+   "fps": 8,
+   "loop": false,
+   "view": "three-quarter",
+   "group": "belly_touch",
+   "sheet": "{cat}/belly_touch_grab_hand.png"
+  },
+  {
+   "name": "belly_touch_away",
+   "frames": 4,
+   "fps": 8,
+   "loop": false,
+   "view": "side",
+   "group": "belly_touch",
+   "sheet": "{cat}/belly_touch_away.png"
+  },
+  {
+   "name": "belly_touch_roll",
+   "frames": 4,
+   "fps": 8,
+   "loop": false,
+   "view": "side",
+   "group": "belly_touch",
+   "sheet": "{cat}/belly_touch_roll.png"
+  },
+  {
+   "name": "belly_touch_annoyed",
+   "frames": 4,
+   "fps": 6,
+   "loop": false,
+   "view": "front",
+   "group": "belly_touch",
+   "sheet": "{cat}/belly_touch_annoyed.png"
+  },
+  {
+   "name": "belly_touch_fake_sleep",
+   "frames": 4,
+   "fps": 5,
+   "loop": false,
+   "view": "side",
+   "group": "belly_touch",
+   "sheet": "{cat}/belly_touch_fake_sleep.png"
+  },
+  {
+   "name": "belly_touch_enjoy",
+   "frames": 4,
+   "fps": 5,
+   "loop": true,
+   "view": "side",
+   "group": "belly_touch",
+   "sheet": "{cat}/belly_touch_enjoy.png"
+  },
+  {
+   "name": "belly_touch_to_play",
+   "frames": 4,
+   "fps": 8,
+   "loop": false,
+   "view": "side",
+   "group": "belly_touch",
+   "sheet": "{cat}/belly_touch_to_play.png"
+  },
+  {
+   "name": "belly_touch_return",
+   "frames": 4,
+   "fps": 6,
+   "loop": false,
+   "view": "side",
+   "group": "belly_touch",
+   "sheet": "{cat}/belly_touch_return.png"
+  },
+  {
+   "name": "play_catch",
+   "frames": 4,
+   "fps": 10,
+   "loop": true,
+   "view": "side",
+   "group": "play",
+   "sheet": "{cat}/play_catch.png"
+  },
+  {
+   "name": "play_swat",
+   "frames": 4,
+   "fps": 10,
+   "loop": false,
+   "view": "side",
+   "group": "play",
+   "sheet": "{cat}/play_swat.png"
+  },
+  {
+   "name": "play_chase",
+   "frames": 4,
+   "fps": 10,
+   "loop": true,
+   "view": "side",
+   "group": "play",
+   "sheet": "{cat}/play_chase.png"
+  },
+  {
+   "name": "play_pounce",
+   "frames": 4,
+   "fps": 10,
+   "loop": false,
+   "view": "side",
+   "group": "play",
+   "sheet": "{cat}/play_pounce.png"
+  },
+  {
+   "name": "play_back_off",
+   "frames": 4,
+   "fps": 8,
+   "loop": false,
+   "view": "side",
+   "group": "play",
+   "sheet": "{cat}/play_back_off.png"
+  },
+  {
+   "name": "play_own_tail",
+   "frames": 4,
+   "fps": 10,
+   "loop": true,
+   "view": "side",
+   "group": "play",
+   "sheet": "{cat}/play_own_tail.png"
+  },
+  {
+   "name": "play_tail_bite",
+   "frames": 4,
+   "fps": 8,
+   "loop": false,
+   "view": "side",
+   "group": "play",
+   "sheet": "{cat}/play_tail_bite.png"
+  },
+  {
+   "name": "play_roll",
+   "frames": 4,
+   "fps": 10,
+   "loop": true,
+   "view": "side",
+   "group": "play",
+   "sheet": "{cat}/play_roll.png"
+  },
+  {
+   "name": "play_jump",
+   "frames": 4,
+   "fps": 10,
+   "loop": false,
+   "view": "side",
+   "group": "play",
+   "sheet": "{cat}/play_jump.png"
+  },
+  {
+   "name": "play_stretch",
+   "frames": 4,
+   "fps": 6,
+   "loop": false,
+   "view": "side",
+   "group": "play",
+   "sheet": "{cat}/play_stretch.png"
+  },
+  {
+   "name": "face_happy",
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "view": "front",
+   "group": "face",
+   "sheet": "{cat}/face_happy.png"
+  },
+  {
+   "name": "face_sad",
+   "frames": 4,
+   "fps": 5,
+   "loop": true,
+   "view": "front",
+   "group": "face",
+   "sheet": "{cat}/face_sad.png"
+  },
+  {
+   "name": "face_angry",
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "view": "front",
+   "group": "face",
+   "sheet": "{cat}/face_angry.png"
+  },
+  {
+   "name": "face_puzzled",
+   "frames": 4,
+   "fps": 5,
+   "loop": true,
+   "view": "front",
+   "group": "face",
+   "sheet": "{cat}/face_puzzled.png"
+  },
+  {
+   "name": "face_fear",
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "view": "front",
+   "group": "face",
+   "sheet": "{cat}/face_fear.png"
+  },
+  {
+   "name": "face_sleepy",
+   "frames": 4,
+   "fps": 4,
+   "loop": true,
+   "view": "front",
+   "group": "face",
+   "sheet": "{cat}/face_sleepy.png"
+  },
+  {
+   "name": "face_bored",
+   "frames": 4,
+   "fps": 4,
+   "loop": true,
+   "view": "front",
+   "group": "face",
+   "sheet": "{cat}/face_bored.png"
+  },
+  {
+   "name": "face_curious",
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "view": "front",
+   "group": "face",
+   "sheet": "{cat}/face_curious.png"
+  },
+  {
+   "name": "face_shy",
+   "frames": 4,
+   "fps": 5,
+   "loop": true,
+   "view": "front",
+   "group": "face",
+   "sheet": "{cat}/face_shy.png"
+  },
+  {
+   "name": "face_confident",
+   "frames": 4,
+   "fps": 5,
+   "loop": true,
+   "view": "front",
+   "group": "face",
+   "sheet": "{cat}/face_confident.png"
+  },
+  {
+   "name": "face_astonished",
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "view": "front",
+   "group": "face",
+   "sheet": "{cat}/face_astonished.png"
+  },
+  {
+   "name": "face_half_eye",
+   "frames": 4,
+   "fps": 4,
+   "loop": true,
+   "view": "front",
+   "group": "face",
+   "sheet": "{cat}/face_half_eye.png"
+  },
+  {
+   "name": "face_side_glance",
+   "frames": 4,
+   "fps": 5,
+   "loop": true,
+   "view": "three-quarter",
+   "group": "face",
+   "sheet": "{cat}/face_side_glance.png"
+  },
+  {
+   "name": "face_stare",
+   "frames": 4,
+   "fps": 4,
+   "loop": true,
+   "view": "front",
+   "group": "face",
+   "sheet": "{cat}/face_stare.png"
+  },
+  {
+   "name": "sleep_back",
+   "frames": 4,
+   "fps": 4,
+   "loop": true,
+   "view": "front",
+   "group": "misc",
+   "sheet": "{cat}/sleep_back.png"
+  },
+  {
+   "name": "clean_face",
+   "frames": 4,
+   "fps": 8,
+   "loop": true,
+   "view": "front",
+   "group": "misc",
+   "sheet": "{cat}/clean_face.png"
+  },
+  {
+   "name": "wash_ears",
+   "frames": 4,
+   "fps": 8,
+   "loop": true,
+   "view": "front",
+   "group": "misc",
+   "sheet": "{cat}/wash_ears.png"
+  },
+  {
+   "name": "scratch_head",
+   "frames": 4,
+   "fps": 8,
+   "loop": true,
+   "view": "side",
+   "group": "misc",
+   "sheet": "{cat}/scratch_head.png"
+  },
+  {
+   "name": "scratch_belly",
+   "frames": 4,
+   "fps": 8,
+   "loop": true,
+   "view": "side",
+   "group": "misc",
+   "sheet": "{cat}/scratch_belly.png"
+  },
+  {
+   "name": "shiver",
+   "frames": 4,
+   "fps": 12,
+   "loop": true,
+   "view": "front",
+   "group": "misc",
+   "sheet": "{cat}/shiver.png"
+  },
+  {
+   "name": "shake_wake",
+   "frames": 4,
+   "fps": 10,
+   "loop": false,
+   "view": "front",
+   "group": "misc",
+   "sheet": "{cat}/shake_wake.png"
+  },
+  {
+   "name": "leg_stretch",
+   "frames": 4,
+   "fps": 6,
+   "loop": false,
+   "view": "side",
+   "group": "misc",
+   "sheet": "{cat}/leg_stretch.png"
+  },
+  {
+   "name": "slow_walk",
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "view": "side",
+   "group": "misc",
+   "sheet": "{cat}/slow_walk.png"
+  },
+  {
+   "name": "fast_run",
+   "frames": 4,
+   "fps": 12,
+   "loop": true,
+   "view": "side",
+   "group": "misc",
+   "sheet": "{cat}/fast_run.png"
+  },
+  {
+   "name": "jump_spin",
+   "frames": 4,
+   "fps": 10,
+   "loop": false,
+   "view": "front",
+   "group": "misc",
+   "sheet": "{cat}/jump_spin.png"
+  },
+  {
+   "name": "look_behind",
+   "frames": 4,
+   "fps": 6,
+   "loop": false,
+   "view": "three-quarter",
+   "group": "misc",
+   "sheet": "{cat}/look_behind.png"
+  },
+  {
+   "name": "look_up",
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "view": "front",
+   "group": "misc",
+   "sheet": "{cat}/look_up.png"
+  },
+  {
+   "name": "look_down",
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "view": "front",
+   "group": "misc",
+   "sheet": "{cat}/look_down.png"
+  },
+  {
+   "name": "sit_edge",
+   "frames": 4,
+   "fps": 5,
+   "loop": true,
+   "view": "side",
+   "group": "misc",
+   "sheet": "{cat}/sit_edge.png"
+  },
+  {
+   "name": "hide_peek",
+   "frames": 4,
+   "fps": 6,
+   "loop": false,
+   "view": "front",
+   "group": "misc",
+   "sheet": "{cat}/hide_peek.png"
+  }
+ ]
+}

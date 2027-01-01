@@ -134,6 +134,26 @@ These are source changes. They are not an on-device result.
 
 Volume, battery, gesture delivery, Island alignment, and whether the cat is visible on the phone remain untested.
 
+## 1.4.0 bridge additions
+
+jinsb reference remains `34306/jinsb` `main` at `f1e25e5` (2.3.2).
+
+| Call | Status | Evidence |
+|---|---|---|
+| `views("SBHomeGrabberView")` and `views("MTLumaDodgePillView")` | risky | `Script.m` line 311 exposes `views(name)` and lines 384–385 resolve it with `rl_find_views`. The class names come from SpringBoard / MaterialKit, not from a bundled jinsb tweak. If the view is absent, ScreenCat uses a fixed bottom rectangle. Untested on device. |
+| `view.frame()` on those views | OK as a read | Struct return is a `CGRect` array. ScreenCat does not call setters on the real grabber. |
+| `UIView` `alloc`, `initWithFrame:`, `setFrame:`, `setHidden:`, `layer`, `addSubview:`, `removeFromSuperview` | OK | Already used by ScreenCat overlays and listed in the strict mock. |
+| `UILongPressGestureRecognizer` state `1/3/4` and `UIPanGestureRecognizer` `locationInView:` | OK | Same gesture path as 1.2.0. Long-press now carries the cat. |
+| Real volume `SBVolumeControl` selectors | OK, gated | Unchanged selectors. Called only when `realVolume` is on. Default provocation draws an overlay and does not change volume. |
+| Dynamic Island expansion | approximation | No bundled tweak reads an Island frame. ScreenCat keeps its own top overlay and does not modify the real Island. |
+| Status-bar signal view | approximation | The snap uses a ScreenCat overlay labeled in the preview. The real status item is not modified. |
+
+Heap note: 1.3.0 grew about 3.85 MB in the 1.25 h mock run because each dust puff allocated a new `UIImageView` and a `whenGone` record. 1.4.0 reuses a pool of particle views.
+
+## 1.5.0 sprite package
+
+jinsb `Sources.m` rejects a package file larger than 2 MB (`kMaxPackage`). A source `repo.json` may list more than one package, but each package is a separate tweak. A second tweak cannot hand decoded sprites to ScreenCat. Runtime palette swap would need pixel drawing APIs the script bridge does not provide. ScreenCat 1.5.0 therefore stays one package, keeps the existing per-frame decode path, and embeds 3 frames for each new action. The 4-frame sheets stay in the repo for preview.
+
 ## What 1.1.2 must change
 
 1. Decode frames with `NSData` `alloc` + `initWithBase64EncodedString:options:`, then `UIImage` `imageWithData:`, matching KeyboardStyle.
