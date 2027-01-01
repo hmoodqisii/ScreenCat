@@ -1,16 +1,18 @@
 {
  "name": "ScreenCat",
  "description": "A tiny animated pixel cat for SpringBoard, built as a jinsb source.",
+ "icon": "icon.png",
  "packages": [
   {
    "id": "screen-cat",
    "name": "ScreenCat",
-   "version": "1.0.0-rc1",
+   "version": "1.0.0",
    "author": "ScreenCat",
-   "description": "Animated floating pixel cat for SpringBoard (jinsb source).",
+   "description": "Animated pixel cat overlay for SpringBoard. Off until you enable it.",
    "section": "SpringBoard",
-   "file": "packages/screen-cat-1.0.0-rc1.json",
-   "sha256": "85b7b91a04a7a87808257006d8d476a16f2488d49d9ebb805035d7e376adafcd"
+   "file": "packages/screen-cat-1.0.0.json",
+   "sha256": "5a5d719abc35809cf72d9f2ac844ac39d2a022378d960caf87a43135d3f83ff4",
+   "icon": "icons/screen-cat.png"
   }
  ]
 }
