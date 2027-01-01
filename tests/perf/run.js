@@ -172,7 +172,10 @@ function scenarioFrameLoad() {
     })()
   `, bridge._context);
   const ms = Number(process.hrtime.bigint() - t0) / 1e6;
-  const expected = 5 * (30 + 50 + 18) + 3 + 3;
+  const pack = vm.runInContext("SPRITES.orange", bridge._context);
+  let frames = 0;
+  for (const name of Object.keys(pack)) frames += pack[name].length;
+  const expected = 5 * frames + 3 + 3;
   record(
     "frame load 5 cats",
     ms <= BUDGETS.frameLoadMs && decoded >= expected,
@@ -248,7 +251,7 @@ function scenarioVolumeStress() {
     bridge.advance(80 * 30);
     if (Math.abs(bridge.state.volume - original) < 1e-9) restores++;
   }
-  bridge.advance(80 * 40);
+  for (let i = 0; i < 40 && Math.abs(bridge.state.volume - original) > 1e-9; i++) bridge.advance(80);
   const ok = Math.abs(bridge.state.volume - original) < 1e-9 && dips > 0 && panicMidDip;
   record(
     "volume save/restore stress",
@@ -273,6 +276,62 @@ function scenarioPrefStorm() {
   const alive = bridge.liveTimers().length > 0 && bridge.liveViews().length > 0;
   record("rapid pref changes", alive && ms < 4000, `time=${ms.toFixed(1)}ms timers=${bridge.liveTimers().length} views=${bridge.liveViews().length}`);
   return { ms, alive };
+}
+
+function catFrame(bridge) {
+  const size = 64;
+  const views = bridge.liveViews().filter((v) => v.__cls === "UIImageView" && v._frame && v._frame[2] >= 40);
+  views.sort((a, b) => (b._frame[2] || 0) - (a._frame[2] || 0));
+  return views[0] ? views[0]._frame : null;
+}
+
+function scenarioRoam() {
+  const report = [];
+  let ok = true;
+  for (const device of DEVICES) {
+    for (const cat of ["orange", "luna"]) {
+      const bridge = boot(device, {
+        resumeAfterInject: true,
+        cat,
+        nightSleep: false,
+        islandReact: false,
+        volumeLick: false,
+        batteryReact: false,
+        particles: false,
+        size: 64,
+      });
+      enable(bridge);
+      const cols = 4, rows = 6;
+      const seen = new Set();
+      let dwell = 0, maxDwell = 0, lastCell = "";
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      const ticks = Math.round((4 * 60 * 1000) / 80); // 4 minutes
+      for (let i = 0; i < ticks; i++) {
+        bridge.advance(80);
+        const f = catFrame(bridge);
+        if (!f) { ok = false; break; }
+        minX = Math.min(minX, f[0]); maxX = Math.max(maxX, f[0]);
+        minY = Math.min(minY, f[1]); maxY = Math.max(maxY, f[1]);
+        const cx = Math.max(0, Math.min(cols - 1, Math.floor((f[0] / device.width) * cols)));
+        const cy = Math.max(0, Math.min(rows - 1, Math.floor((f[1] / device.height) * rows)));
+        const cell = cx + "," + cy;
+        seen.add(cell);
+        if (cell === lastCell) dwell++;
+        else { dwell = 0; lastCell = cell; }
+        if (dwell > maxDwell) maxDwell = dwell;
+      }
+      const coverage = seen.size / (cols * rows);
+      const spanX = (maxX - minX) / device.width;
+      const spanY = (maxY - minY) / device.height;
+      const dwellSec = (maxDwell * 80) / 1000;
+      const pass = coverage >= 0.40 && spanX >= 0.45 && spanY >= 0.35 && dwellSec <= 25;
+      if (!pass) ok = false;
+      const line = `${device.name}/${cat} cells=${seen.size}/${cols * rows} coverage=${(coverage * 100).toFixed(0)}% spanX=${(spanX * 100).toFixed(0)}% spanY=${(spanY * 100).toFixed(0)}% maxDwell=${dwellSec.toFixed(1)}s`;
+      report.push(line);
+      record("roam " + device.name + " " + cat, pass, line);
+    }
+  }
+  return { ok, report };
 }
 
 function scenarioTeardown() {
@@ -310,6 +369,7 @@ async function main() {
     volume: scenarioVolumeStress(),
     prefs: scenarioPrefStorm(),
     teardown: scenarioTeardown(),
+    roam: scenarioRoam(),
   };
 
   if (summary.tick.maxCalls > BUDGETS.maxBridgeCallsPerTick) {

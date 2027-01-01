@@ -11,6 +11,8 @@ from pathlib import Path
 
 from PIL import Image
 
+from action_poses import NEW_ACTIONS, draw_action
+
 ROOT = Path(__file__).resolve().parents[1]
 CATS_DIR = ROOT / "assets" / "sprites" / "cats"
 ACCESSORIES = ROOT / "assets" / "accessories"
@@ -338,6 +340,13 @@ def main():
                 img = render(cat_base(cat, facing_for(name, i), pose, i, eyes), palette)
                 save(img, dest / f"{name}_{i:02d}.png")
                 written += 1
+        for name, count, _en, _ar, _line, _mover in NEW_ACTIONS:
+            for i in range(count):
+                eyes = "closed" if name.startswith("sleep") or name == "slow_blink" and i in (1, 2) else "open"
+                base = cat_base(cat, "left" if name in ("moonwalk", "hop_back") else "right", "stand", i, eyes)
+                img = render(draw_action(base, name, i, blank, put, rect), palette)
+                save(img, dest / f"{name}_{i:02d}.png")
+                written += 1
         # keep a default orange copy at assets/sprites for the original layout
         if cat == "orange":
             for name, count, _pose in MOVE + ACT:
@@ -352,7 +361,7 @@ def main():
     save(icon(), ROOT / "assets" / "icon.png")
     save(icon(), ROOT / "icon.png")
     print(f"wrote {written} cat frames for {len(CATS)} cats")
-    print(f"movement={move_count} action={act_count} extra={sum(n for _, n, _ in EXTRA)}")
+    print(f"movement={move_count} action={act_count} extra={sum(n for _, n, _ in EXTRA)} new={sum(c for _, c, *_ in NEW_ACTIONS)}")
 
 
 if __name__ == "__main__":

@@ -8,6 +8,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from action_poses import NEW_ACTIONS, NEW_COUNTS
+
 ROOT = Path(__file__).resolve().parents[1]
 MOVE = ["walk_right", "walk_left", "walk_up", "walk_down", "jump", "turn"]
 ACT = ["sit", "sleep", "groom", "play", "peek", "island_jump", "happy", "chase", "charge"]
@@ -45,6 +48,11 @@ def main():
                 act_n += n
         check(move_n == 30, f"{cat} 30 movement frames (got {move_n})")
         check(act_n == 50, f"{cat} 50 action frames (got {act_n})")
+        for name, n in NEW_COUNTS.items():
+            for i in range(n):
+                p = root / f"{name}_{i:02d}.png"
+                check(p.is_file() and p.stat().st_size > 50, f"new frame {cat}/{name}_{i:02d}.png")
+        check(len(NEW_ACTIONS) >= 50, f"at least 50 new actions ({len(NEW_ACTIONS)})")
 
     repo = json.loads((ROOT / "repo.json").read_text(encoding="utf-8"))
     check(isinstance(repo.get("packages"), list) and repo["packages"], "repo.json packages list")

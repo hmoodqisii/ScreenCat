@@ -26,7 +26,7 @@ Each cat has its own 30 movement frames and 50 action frames, plus lick / stretc
 ## Add the source
 
 1. jinsb → **Sources** → add `https://hmoodqisii.github.io/ScreenCat`
-2. Install **ScreenCat 1.1.2**
+2. Install **ScreenCat 1.2.0**
 3. Tap **Inject**
 4. Turn on **Enable ScreenCat**
 

@@ -10,7 +10,7 @@
  *   4 taps island -> show again only if the cat was hidden, not after a full stop
  *   long-press    -> chase finger
  */
-const VERSION = "1.1.2";
+const VERSION = "1.2.0";
 const SPRITES = {};
 const ACCESSORIES = {};
 const PARTICLES = {};
@@ -21,12 +21,69 @@ const TAP_GAP = 0.55;
 const ISLAND_WINDOW = 1.4;
 
 const CATS = {
-    orange: { speed: 1.45, jump: 0.55, idle: 90, lie: 0.05 },
-    black:  { speed: 0.95, jump: 0.22, idle: 140, lie: 0.12 },
-    white:  { speed: 1.05, jump: 0.30, idle: 120, lie: 0.10 },
-    luna:   { speed: 0.55, jump: 0.08, idle: 170, lie: 0.55 },
-    qamar:  { speed: 1.00, jump: 0.28, idle: 120, lie: 0.15 }
+    orange: { speed: 1.55, jump: 0.55, idle: 36, lie: 0.04, roam: 0.78 },
+    black:  { speed: 1.05, jump: 0.22, idle: 52, lie: 0.10, roam: 0.62 },
+    white:  { speed: 1.15, jump: 0.30, idle: 46, lie: 0.08, roam: 0.66 },
+    luna:   { speed: 0.85, jump: 0.08, idle: 48, lie: 0.18, roam: 0.64 },
+    qamar:  { speed: 1.10, jump: 0.28, idle: 44, lie: 0.10, roam: 0.64 }
 };
+// New actions: name, hold ticks, mover, weight by cat. Weights are relative.
+const NEW_ACTIONS = [
+    ["roll_over", 16, 0, { orange: 3, black: 2, white: 2, luna: 2, qamar: 2 }],
+    ["roll_across", 22, 1, { orange: 3, black: 1, white: 2, luna: 1, qamar: 2 }],
+    ["somersault", 18, 1, { orange: 3, black: 1, white: 2, luna: 1, qamar: 2 }],
+    ["belly_up", 20, 0, { orange: 2, black: 2, white: 2, luna: 3, qamar: 2 }],
+    ["zoomies", 18, 1, { orange: 5, black: 2, white: 3, luna: 1, qamar: 3 }],
+    ["pounce", 14, 1, { orange: 4, black: 2, white: 2, luna: 1, qamar: 3 }],
+    ["tail_chase", 18, 0, { orange: 3, black: 2, white: 2, luna: 1, qamar: 3 }],
+    ["stretch_side", 16, 0, { orange: 2, black: 2, white: 2, luna: 3, qamar: 2 }],
+    ["stretch_up", 16, 0, { orange: 2, black: 2, white: 2, luna: 3, qamar: 2 }],
+    ["knead", 20, 0, { orange: 2, black: 3, white: 2, luna: 3, qamar: 2 }],
+    ["yawn", 14, 0, { orange: 2, black: 2, white: 2, luna: 3, qamar: 2 }],
+    ["sneeze", 12, 0, { orange: 2, black: 1, white: 2, luna: 1, qamar: 2 }],
+    ["shake_off", 12, 0, { orange: 2, black: 2, white: 2, luna: 1, qamar: 2 }],
+    ["scratch_ear", 14, 0, { orange: 2, black: 2, white: 2, luna: 2, qamar: 2 }],
+    ["loaf", 24, 0, { orange: 1, black: 3, white: 2, luna: 4, qamar: 2 }],
+    ["curl_up", 22, 0, { orange: 1, black: 2, white: 2, luna: 4, qamar: 2 }],
+    ["peek_edge", 16, 1, { orange: 2, black: 2, white: 2, luna: 2, qamar: 3 }],
+    ["climb_edge", 20, 1, { orange: 3, black: 1, white: 2, luna: 1, qamar: 2 }],
+    ["hang_top", 16, 1, { orange: 2, black: 1, white: 2, luna: 1, qamar: 2 }],
+    ["slide_fall", 16, 1, { orange: 3, black: 1, white: 2, luna: 1, qamar: 2 }],
+    ["backflip", 16, 1, { orange: 3, black: 1, white: 2, luna: 1, qamar: 2 }],
+    ["yarn_play", 20, 0, { orange: 3, black: 2, white: 2, luna: 2, qamar: 3 }],
+    ["butterfly_bat", 18, 1, { orange: 3, black: 2, white: 2, luna: 1, qamar: 3 }],
+    ["mouse_chase", 18, 1, { orange: 4, black: 2, white: 2, luna: 1, qamar: 3 }],
+    ["laser_chase", 18, 1, { orange: 4, black: 2, white: 3, luna: 1, qamar: 3 }],
+    ["hiss", 12, 0, { orange: 1, black: 2, white: 1, luna: 1, qamar: 2 }],
+    ["arch_back", 14, 0, { orange: 2, black: 2, white: 2, luna: 1, qamar: 2 }],
+    ["wiggle_jump", 14, 1, { orange: 3, black: 1, white: 2, luna: 1, qamar: 2 }],
+    ["head_tilt", 14, 0, { orange: 2, black: 2, white: 3, luna: 2, qamar: 3 }],
+    ["slow_blink", 14, 0, { orange: 2, black: 2, white: 2, luna: 3, qamar: 2 }],
+    ["wave_paw", 14, 0, { orange: 2, black: 2, white: 2, luna: 2, qamar: 2 }],
+    ["sit_pretty", 16, 0, { orange: 2, black: 2, white: 3, luna: 2, qamar: 2 }],
+    ["tiptoe", 18, 1, { orange: 2, black: 2, white: 2, luna: 2, qamar: 2 }],
+    ["spin", 16, 0, { orange: 3, black: 1, white: 2, luna: 1, qamar: 2 }],
+    ["dance", 18, 0, { orange: 3, black: 1, white: 2, luna: 1, qamar: 2 }],
+    ["hide_pop", 18, 0, { orange: 2, black: 2, white: 2, luna: 2, qamar: 3 }],
+    ["sleep_side", 28, 0, { orange: 1, black: 2, white: 2, luna: 3, qamar: 2 }],
+    ["sleep_curl", 28, 0, { orange: 1, black: 2, white: 2, luna: 4, qamar: 2 }],
+    ["sleep_belly", 26, 0, { orange: 1, black: 2, white: 2, luna: 3, qamar: 2 }],
+    ["crouch", 12, 0, { orange: 2, black: 2, white: 2, luna: 1, qamar: 2 }],
+    ["leap", 14, 1, { orange: 4, black: 1, white: 2, luna: 1, qamar: 2 }],
+    ["skid_stop", 12, 1, { orange: 2, black: 1, white: 2, luna: 1, qamar: 2 }],
+    ["look_around", 14, 0, { orange: 2, black: 2, white: 2, luna: 2, qamar: 3 }],
+    ["sniff_ground", 14, 0, { orange: 2, black: 2, white: 2, luna: 2, qamar: 3 }],
+    ["paw_floor", 14, 0, { orange: 2, black: 2, white: 2, luna: 2, qamar: 2 }],
+    ["chirp", 12, 0, { orange: 2, black: 1, white: 2, luna: 1, qamar: 2 }],
+    ["chatter", 12, 0, { orange: 2, black: 1, white: 2, luna: 1, qamar: 3 }],
+    ["groom_belly", 16, 0, { orange: 2, black: 2, white: 2, luna: 3, qamar: 2 }],
+    ["groom_tail", 16, 0, { orange: 2, black: 2, white: 2, luna: 2, qamar: 2 }],
+    ["balance", 14, 0, { orange: 2, black: 1, white: 2, luna: 1, qamar: 2 }],
+    ["hop_back", 12, 1, { orange: 3, black: 1, white: 2, luna: 1, qamar: 2 }],
+    ["moonwalk", 16, 1, { orange: 2, black: 1, white: 2, luna: 1, qamar: 2 }],
+    ["box_jump", 12, 0, { orange: 3, black: 1, white: 2, luna: 1, qamar: 2 }],
+    ["circle_walk", 18, 1, { orange: 3, black: 2, white: 2, luna: 1, qamar: 2 }]
+];
 
 let host = null, catView = null, hatView = null, islandPad = null, islandFx = null;
 let particleViews = [], recognizers = [], gestureTarget = null, panRec = null, stopTimer = null;
@@ -45,6 +102,8 @@ const MAX_PARTICLES = 6;
 let mission = null; // island | volume
 let volumeSaved = null, volumeDirty = false, volumeRestoreAt = 0;
 let fxUntil = 0;
+let targetX = 120, targetY = 280, roamLeft = 0, stuckTicks = 0, lastMoveX = 28, lastMoveY = 220;
+let actionMover = false;
 
 function numPref(key, fallback) {
     const v = Number(pref(key));
@@ -132,6 +191,61 @@ function walkAnim() {
     if (Math.abs(vx) >= Math.abs(vy)) return vx >= 0 ? "walk_right" : "walk_left";
     return vy < 0 ? "walk_up" : "walk_down";
 }
+function playBounds() {
+    const s = screen();
+    const size = catSize();
+    const pad = 10;
+    const minY = topBand().island ? 58 : 34;
+    return {
+        minX: pad,
+        maxX: Math.max(pad + 8, s.w - size - pad),
+        minY: minY,
+        maxY: Math.max(minY + 24, s.h - size - 100)
+    };
+}
+function pickTarget(awayFromEdge) {
+    const b = playBounds();
+    targetX = b.minX + Math.random() * (b.maxX - b.minX);
+    targetY = b.minY + Math.random() * (b.maxY - b.minY);
+    if (awayFromEdge) {
+        targetX = (b.minX + b.maxX) / 2 + (Math.random() - 0.5) * (b.maxX - b.minX) * 0.45;
+        targetY = (b.minY + b.maxY) / 2 + (Math.random() - 0.5) * (b.maxY - b.minY) * 0.45;
+    } else {
+        const spanX = b.maxX - b.minX;
+        const spanY = b.maxY - b.minY;
+        if (Math.abs(targetX - x) < spanX * 0.35) targetX = x < (b.minX + b.maxX) / 2 ? b.maxX - Math.random() * spanX * 0.25 : b.minX + Math.random() * spanX * 0.25;
+        if (Math.abs(targetY - y) < spanY * 0.28) targetY = y < (b.minY + b.maxY) / 2 ? b.maxY - Math.random() * spanY * 0.25 : b.minY + Math.random() * spanY * 0.25;
+    }
+    roamLeft = 40 + Math.floor(Math.random() * 50);
+}
+function stepToward(speed) {
+    const dx = targetX - x;
+    const dy = targetY - y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist < 6) return true;
+    vx = dx / dist;
+    vy = dy / dist;
+    facing = vx >= 0 ? "right" : "left";
+    x += vx * speed;
+    y += vy * speed;
+    if (!actionMover) setAnim(walkAnim());
+    return false;
+}
+function pickNewAction() {
+    const id = catId();
+    let total = 0;
+    for (let i = 0; i < NEW_ACTIONS.length; i++) total += NEW_ACTIONS[i][3][id] || 1;
+    let roll = Math.random() * total;
+    for (let i = 0; i < NEW_ACTIONS.length; i++) {
+        roll -= NEW_ACTIONS[i][3][id] || 1;
+        if (roll <= 0) {
+            actionMover = !!NEW_ACTIONS[i][2];
+            setAnim(NEW_ACTIONS[i][0], NEW_ACTIONS[i][1]);
+            if (actionMover) pickTarget(false);
+            return;
+        }
+    }
+}
 
 function volumeControl() {
     try { return cls("SpringBoard").sharedApplication().volumeControl(); } catch (e) { return null; }
@@ -183,8 +297,8 @@ function nudgeVolumeDown() {
     if (!volumeDirty) volumeSaved = current;
     const next = Math.max(0, current - 0.0625);
     if (writeVolume(next)) {
+        if (!volumeDirty) volumeRestoreAt = tickCount + 18;
         volumeDirty = true;
-        volumeRestoreAt = tickCount + 18;
         log("ScreenCat: volume dipped", current, "->", next);
     }
 }
@@ -380,6 +494,7 @@ function showOverlay() {
     if (!host) makeHost();
     host.setHidden_(false);
     if (catView) catView.setHidden_(false);
+    if (roamLeft <= 0) pickTarget(false);
     applyImage();
     place();
     if (!stopTimer) stopTimer = every(0.08, tick);
@@ -484,16 +599,17 @@ function startMission(kind) {
     mission = kind;
     const s = screen();
     const size = catSize();
+    const b = playBounds();
     if (kind === "island") {
         const band = topBand();
-        x = band.x + band.w / 2 - size / 2;
-        y = band.y + band.h + 2;
-        setAnim("lick", 16);
+        targetX = Math.max(b.minX, Math.min(b.maxX, band.x + band.w / 2 - size / 2));
+        targetY = b.minY;
     } else {
-        x = 2;
-        y = Math.max(80, s.h * 0.28);
-        setAnim("lick", 16);
+        targetX = b.minX;
+        targetY = Math.max(b.minY, Math.min(b.maxY, s.h * 0.28));
     }
+    roamLeft = 80;
+    setAnim("lick", 16);
 }
 function finishMission() {
     if (mission === "island") pulseIsland();
@@ -502,20 +618,19 @@ function finishMission() {
     setAnim("happy", 10);
 }
 function chooseIdle() {
+    actionMover = false;
     const night = boolPref("nightSleep") && (hourNow() >= 22 || hourNow() < 7);
-    if (night) { setAnim("sleep", 50); spawnParticle("zzz"); return; }
+    if (night) { setAnim(Math.random() < 0.5 ? "sleep_curl" : "sleep", 50); spawnParticle("zzz"); return; }
     const bat = batteryInfo();
     if (boolPref("batteryReact") && bat.level >= 0 && bat.level <= 0.2 && bat.state !== 2) { setAnim("sit", 28); return; }
     if (boolPref("batteryReact") && (bat.state === 2 || bat.state === 3)) { setAnim("charge", 20); spawnParticle("spark"); return; }
-    if (Math.random() < persona().lie) { setAnim(catId() === "luna" ? "lie" : "stretch", 22); return; }
-    if (boolPref("islandReact") && Math.random() < 0.28) { startMission("island"); return; }
-    if (boolPref("volumeLick") && Math.random() < 0.22) { startMission("volume"); return; }
-    if (Math.random() < persona().jump) { setAnim("jump", 12); return; }
-    const roll = tickCount % 4;
-    if (roll === 0) setAnim("sit", 20);
-    else if (roll === 1) setAnim("groom", 16);
-    else if (roll === 2) setAnim("play", 14);
-    else setAnim("turn", 10);
+    if (boolPref("islandReact") && Math.random() < 0.16) { startMission("island"); return; }
+    if (volumeDirty) { pickTarget(false); setAnim(walkAnim()); return; }
+    if (boolPref("volumeLick") && Math.random() < 0.12) { startMission("volume"); return; }
+    if (anim.indexOf("walk") !== 0) { pickTarget(false); setAnim(walkAnim()); return; }
+    if (Math.random() < persona().roam) { pickTarget(false); setAnim(walkAnim()); return; }
+    if (Math.random() < persona().lie) { setAnim(catId() === "luna" ? "loaf" : "stretch_side", 18); return; }
+    pickNewAction();
 }
 
 function tick() {
@@ -548,34 +663,47 @@ function tick() {
 
     if (chase) {
         const cx = x + size / 2, cy = y + size / 2;
+        targetX = chaseX;
+        targetY = chaseY;
         vx = chaseX > cx ? 1 : -1;
         vy = chaseY > cy ? 0.6 : -0.6;
         setAnim("chase");
         x += vx * speed * 1.4;
         y += vy * speed * 1.2;
     } else if (mission) {
+        const arrived = stepToward(speed);
         setAnim("lick");
-        if (tickCount >= stateUntil) finishMission();
+        if (arrived || tickCount >= stateUntil) finishMission();
     } else if (tickCount < stateUntil && anim.indexOf("walk") !== 0 && anim !== "chase") {
-        if (anim === "jump" || anim === "island_jump" || playMode) y -= Math.sin((tickCount % 12) / 12 * Math.PI) * (playMode ? 2.2 : 1.6);
-        if (playMode && tickCount % 10 === 0) { vx = vx >= 0 ? -1 : 1; x += vx * speed * 1.6; }
+        if (actionMover || playMode) stepToward(speed * (anim === "zoomies" ? 1.8 : 1.15));
+        else if (anim === "jump" || anim === "island_jump" || anim === "box_jump") y -= Math.sin((tickCount % 12) / 12 * Math.PI) * 1.6;
     } else {
         if (playMode && tickCount > stateUntil) playMode = false;
-        if (tickCount % persona().idle === 0) chooseIdle();
-        else if (tickCount % 70 === 0 && anim !== "sleep" && anim !== "lie") setAnim(walkAnim());
+        actionMover = false;
+        roamLeft--;
         if (anim.indexOf("walk") === 0 || playMode) {
-            x += vx * speed;
-            y += vy * speed * 0.45;
+            if (stepToward(speed * (playMode ? 1.35 : 1))) chooseIdle();
+        } else if (tickCount >= stateUntil) {
+            chooseIdle();
         }
     }
 
-    const maxX = Math.max(0, s.w - size);
-    const minY = topBand().island ? 52 : 28;
-    const maxY = Math.max(minY + 20, s.h - size - 90);
-    if (x <= 0) { x = 0; vx = Math.abs(vx); facing = "right"; setAnim("turn", 8); }
-    if (x >= maxX) { x = maxX; vx = -Math.abs(vx); facing = "left"; setAnim("turn", 8); }
-    if (y <= minY) { y = minY; vy = Math.abs(vy); }
-    if (y >= maxY) { y = maxY; vy = -Math.abs(vy); }
+    const b = playBounds();
+    if (x < b.minX) { x = b.minX; pickTarget(true); }
+    if (x > b.maxX) { x = b.maxX; pickTarget(true); }
+    if (y < b.minY) { y = b.minY; pickTarget(true); }
+    if (y > b.maxY) { y = b.maxY; pickTarget(true); }
+    if (Math.abs(x - lastMoveX) < 0.4 && Math.abs(y - lastMoveY) < 0.4) stuckTicks++;
+    else stuckTicks = 0;
+    lastMoveX = x;
+    lastMoveY = y;
+    if (stuckTicks > 28) {
+        stuckTicks = 0;
+        actionMover = false;
+        stateUntil = 0;
+        pickTarget(true);
+        setAnim(walkAnim());
+    }
 
     if ((anim === "sleep" || anim === "lie") && tickCount % 20 === 0) spawnParticle("zzz");
     place();
