@@ -11,7 +11,11 @@ import base64
 import hashlib
 import json
 import shutil
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from action_poses import NEW_COUNTS
 
 ROOT = Path(__file__).resolve().parents[1]
 TWEAK = ROOT / "tweaks" / "ScreenCat"
@@ -44,7 +48,7 @@ ACT = {
     "island_jump": 6, "happy": 4, "chase": 4, "charge": 4
 }
 EXTRA = {"lick": 6, "stretch": 6, "lie": 6}
-ANIMS = {**MOVE, **ACT, **EXTRA}
+ANIMS = {**MOVE, **ACT, **EXTRA, **NEW_COUNTS}
 CAT_IDS = ("orange", "black", "white", "luna", "qamar")
 
 
