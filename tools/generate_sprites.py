@@ -108,21 +108,30 @@ def cat_base(cat, facing="right", pose="stand", frame=0, eyes="open"):
             put(g, x - 1, yy, "o")
             put(g, x + w, yy, "o")
 
-    # Tail with a curve and a frame-based sway.
-    sway = (frame % 4) - 1
-    tail_y = 16 + bob
+    # Connected tail. Secondary motion: the tip lags and sways with the frame.
+    sway = (0, 1, 0, -1, -2, -1)[frame % 6]
+    tail_y = 18 + bob
+
+    def stroke(points, fill):
+        for i in range(len(points) - 1):
+            x0, y0 = points[i]
+            x1, y1 = points[i + 1]
+            steps = max(abs(x1 - x0), abs(y1 - y0), 1)
+            for s in range(steps + 1):
+                x = int(round(x0 + (x1 - x0) * s / steps))
+                y = int(round(y0 + (y1 - y0) * s / steps))
+                put(g, x, y, fill)
+                put(g, x, y + 1, fill)
+                put(g, x + 1, y, fill)
+
     if facing == "left":
-        for i, (tx, ty) in enumerate(((26, tail_y), (28, tail_y - 2), (29, tail_y - 5), (28, tail_y - 8))):
-            put(g, tx, ty + (sway if i > 1 else 0), "t" if i < 3 else "d")
-            put(g, tx + 1, ty + (sway if i > 1 else 0), "o")
+        stroke([(23, tail_y), (26, tail_y - 1), (28, tail_y - 4), (27, tail_y - 8 + sway), (25, tail_y - 11 + sway)], "t")
+        put(g, 25, tail_y - 12 + sway, "d")
     elif facing == "right":
-        for i, (tx, ty) in enumerate(((5, tail_y), (3, tail_y - 2), (2, tail_y - 5), (3, tail_y - 8))):
-            put(g, tx, ty + (sway if i > 1 else 0), "t" if i < 3 else "d")
-            put(g, tx - 1, ty + (sway if i > 1 else 0), "o")
+        stroke([(8, tail_y), (5, tail_y - 1), (3, tail_y - 4), (4, tail_y - 8 + sway), (6, tail_y - 11 + sway)], "t")
+        put(g, 6, tail_y - 12 + sway, "d")
     else:
-        put(g, 24, tail_y, "t")
-        put(g, 26, tail_y - 2, "t")
-        put(g, 27, tail_y - 4 + sway, "d")
+        stroke([(22, tail_y), (25, tail_y - 2), (26, tail_y - 6 + sway), (24, tail_y - 9 + sway)], "t")
 
     body_y = 14 + bob
     if pose == "lie":
@@ -235,6 +244,25 @@ def cat_base(cat, facing="right", pose="stand", frame=0, eyes="open"):
         for y in range(24, 32):
             for x in range(32):
                 g[y][x] = "."
+    if pose == "struggle":
+        kick = 2 if frame % 2 else 0
+        rect(g, 8, min(30, leg_y + kick), 3, 2, paw)
+        rect(g, 20, min(30, leg_y + (2 - kick)), 3, 2, paw)
+        put(g, 11, head_y + 4, "p")
+        put(g, 20, head_y + 4, "p")
+    if pose == "bored":
+        put(g, 12, eye_y + 1, "o")
+        put(g, 13, eye_y + 1, "o")
+        put(g, 19, eye_y + 1, "o")
+        put(g, 20, eye_y + 1, "o")
+        put(g, 26, head_y - 2, "n")
+    if pose == "fall":
+        rect(g, 9, min(30, leg_y + 1), 3, 2, paw)
+        rect(g, 20, min(30, leg_y + 1), 3, 2, paw)
+    if pose == "land":
+        rect(g, 7, min(30, body_y + 8), 18, 3, "f")
+        rect(g, 9, min(30, body_y + 10), 4, 2, paw)
+        rect(g, 19, min(30, body_y + 10), 4, 2, paw)
     return g
 
 
@@ -314,6 +342,10 @@ EXTRA = [
     ("lick", 6, "lick"),
     ("stretch", 6, "stretch"),
     ("lie", 6, "lie"),
+    ("struggle", 4, "struggle"),
+    ("bored", 4, "bored"),
+    ("fall", 4, "fall"),
+    ("land", 4, "land"),
 ]
 
 

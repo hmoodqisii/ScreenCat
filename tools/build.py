@@ -47,7 +47,7 @@ ACT = {
     "sit": 6, "sleep": 8, "groom": 6, "play": 6, "peek": 6,
     "island_jump": 6, "happy": 4, "chase": 4, "charge": 4
 }
-EXTRA = {"lick": 6, "stretch": 6, "lie": 6}
+EXTRA = {"lick": 6, "stretch": 6, "lie": 6, "struggle": 4, "bored": 4, "fall": 4, "land": 4}
 ANIMS = {**MOVE, **ACT, **EXTRA, **NEW_COUNTS}
 CAT_IDS = ("orange", "black", "white", "luna", "qamar")
 

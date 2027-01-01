@@ -14,11 +14,12 @@ from action_poses import NEW_ACTIONS, NEW_COUNTS
 ROOT = Path(__file__).resolve().parents[1]
 MOVE = ["walk_right", "walk_left", "walk_up", "walk_down", "jump", "turn"]
 ACT = ["sit", "sleep", "groom", "play", "peek", "island_jump", "happy", "chase", "charge"]
-EXTRA = ["lick", "stretch", "lie"]
+EXTRA = ["lick", "stretch", "lie", "struggle", "bored", "fall", "land"]
 COUNTS = {
     "walk_right": 6, "walk_left": 6, "walk_up": 4, "walk_down": 4, "jump": 6, "turn": 4,
     "sit": 6, "sleep": 8, "groom": 6, "play": 6, "peek": 6, "island_jump": 6,
     "happy": 4, "chase": 4, "charge": 4, "lick": 6, "stretch": 6, "lie": 6,
+    "struggle": 4, "bored": 4, "fall": 4, "land": 4,
 }
 CATS = ("orange", "black", "white", "luna", "qamar")
 
