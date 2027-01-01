@@ -60,6 +60,9 @@ def main():
     check(body.get("version") == pkg_entry["version"], "package version matches repo.json")
     check(isinstance(body.get("script"), str) and "function tick" in body["script"], "package script present")
     check("fullStopNow" in body["script"], "full stop path present")
+    check("initWithBase64EncodedString_options_" in body["script"], "base64 decode uses NSData alloc/init")
+    check("dataWithBase64EncodedString_options_" not in body["script"], "missing NSData class method is not called")
+    check('whenGone(catView, "removeFromSuperview"' not in body["script"], "whenGone does not use removeFromSuperview")
     check("restoreVolume" in body["script"], "volume restore path present")
     check("screencat-triple" not in body["script"], "old triple-tap hide removed")
     prefs = {p.get("key"): p for p in body.get("prefs", []) if p.get("key")}
@@ -77,6 +80,9 @@ def main():
         tmp.write_text(src, encoding="utf-8")
         r = subprocess.run(["node", "--check", str(tmp)], capture_output=True, text=True)
         check(r.returncode == 0, f"JS syntax {label}: {r.stderr.strip() or 'ok'}")
+
+    mock = subprocess.run(["node", str(ROOT / "tools/mock_runtime.js"), str(pkg_path)], capture_output=True, text=True)
+    check(mock.returncode == 0, "strict mock runtime on built package: " + (mock.stdout.strip().splitlines()[-1] if mock.stdout.strip() else mock.stderr.strip()))
 
     old = ROOT / "packages/screen-cat-1.0.0-rc1.json"
     if old.is_file():

@@ -121,6 +121,19 @@ This audit was written before the 1.1.2 code changes. Device-only behaviour stay
 - Fonts and RealActionButton do not create overlay images.
 - NetHUD is the bundled example of a SpringBoard overlay window: foreground application scene, `initWithWindowScene:`, high window level, `hidden = NO`, `whenGone`/`rl_when_app_gone` with `setHidden:`.
 
+## 1.1.2 changes made after this audit
+
+These are source changes. They are not an on-device result.
+
+- Image decode now uses `NSData` `alloc` + `initWithBase64EncodedString:options:`, then `UIImage` `imageWithData:`.
+- An image failure is logged once and not retried every tick.
+- `whenGone` registrations use `setHidden:` instead of `removeFromSuperview`.
+- The overlay window uses `initWithWindowScene:` with an `initWithFrame:` fallback, and window level `100000000`, matching NetHUD’s window setup.
+- The gesture target is `alloc().init()`.
+- The mock bridge resolves selectors like `Script.m` and rejects the missing `NSData` class method.
+
+Volume, battery, gesture delivery, Island alignment, and whether the cat is visible on the phone remain untested.
+
 ## What 1.1.2 must change
 
 1. Decode frames with `NSData` `alloc` + `initWithBase64EncodedString:options:`, then `UIImage` `imageWithData:`, matching KeyboardStyle.
