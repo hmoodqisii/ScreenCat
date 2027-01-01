@@ -6,12 +6,12 @@
   {
    "id": "screen-cat",
    "name": "ScreenCat",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "author": "ScreenCat",
-   "description": "Animated pixel cat overlay for SpringBoard. Off until you enable it.",
+   "description": "Five pixel cats on SpringBoard. Off until you enable one.",
    "section": "SpringBoard",
-   "file": "packages/screen-cat-1.0.0.json",
-   "sha256": "5a5d719abc35809cf72d9f2ac844ac39d2a022378d960caf87a43135d3f83ff4",
+   "file": "packages/screen-cat-1.1.0.json",
+   "sha256": "14f92a61dcf8039524c8290802d3aa3dc105f61cdd431ecc8ed3507c6c17b5a7",
    "icon": "icons/screen-cat.png"
   }
  ]

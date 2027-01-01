@@ -1,23 +1,24 @@
 {
   "id": "screen-cat",
   "name": "ScreenCat",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "ScreenCat",
-  "description": "Animated pixel cat overlay for SpringBoard. Off until you enable it.",
+  "description": "Five pixel cats on SpringBoard. Off until you enable one.",
   "section": "SpringBoard",
   "prefs": [
     { "key": "enabled", "title": "Enable ScreenCat", "kind": "switch", "default": false },
     { "key": "resumeAfterInject", "title": "Show again after Inject / respring", "kind": "switch", "default": false },
-    { "key": "panic", "title": "Panic Mode — hide ScreenCat now", "kind": "switch", "default": false },
+    { "key": "panic", "title": "Panic Mode — stop ScreenCat now", "kind": "switch", "default": false },
+    { "key": "cat", "title": "Cat", "kind": "choice", "default": "orange", "options": ["orange", "black", "white", "luna", "qamar"] },
     { "key": "speed", "title": "Walking speed", "kind": "slider", "default": 2, "min": 1, "max": 6, "step": 1 },
     { "key": "size", "title": "Cat size", "kind": "slider", "default": 64, "min": 40, "max": 112, "step": 4 },
-    { "key": "skin", "title": "Cat color", "kind": "choice", "default": "orange", "options": ["orange", "black", "white", "calico"] },
     { "key": "accessory", "title": "Accessory", "kind": "choice", "default": "none", "options": ["none", "beanie", "party", "santa"] },
-    { "key": "islandReact", "title": "React to Dynamic Island / top area", "kind": "switch", "default": true },
+    { "key": "islandReact", "title": "Walk up and lick the Dynamic Island / top area", "kind": "switch", "default": true },
+    { "key": "volumeLick", "title": "Lick the volume edge, then restore volume", "kind": "switch", "default": true },
     { "key": "chaseFinger", "title": "Chase finger after long-press", "kind": "switch", "default": true },
     { "key": "nightSleep", "title": "Sleep at night (10pm–7am)", "kind": "switch", "default": true },
     { "key": "batteryReact", "title": "React to charging / low battery", "kind": "switch", "default": true },
     { "key": "particles", "title": "Heart and zzz particles", "kind": "switch", "default": true },
-    { "kind": "note", "title": "The cat stays hidden until Enable ScreenCat is on. After a reboot or respring it stays hidden unless Show again after Inject is on. Panic Mode hides only ScreenCat. Triple-tap the cat to hide it; tap the top-center of the screen 4 times to bring it back." }
+    { "kind": "note", "title": "Gestures: 1 tap = heart, 2 taps = play, 5 taps = full stop. 4 taps on the top-center bring the cat back only if it was hidden, not after a 5-tap stop or Panic Mode. Volume lick is on by default and always tries to restore the previous volume. After a full stop, turn Enable off and on to start again." }
   ]
 }

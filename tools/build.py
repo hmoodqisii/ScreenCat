@@ -43,14 +43,16 @@ ACT = {
     "sit": 6, "sleep": 8, "groom": 6, "play": 6, "peek": 6,
     "island_jump": 6, "happy": 4, "chase": 4, "charge": 4
 }
-ANIMS = {**MOVE, **ACT}
+EXTRA = {"lick": 6, "stretch": 6, "lie": 6}
+ANIMS = {**MOVE, **ACT, **EXTRA}
+CAT_IDS = ("orange", "black", "white", "luna", "qamar")
 
 
 def embed_script() -> str:
     script = (TWEAK / "tweak.js").read_text(encoding="utf-8")
-    sprites = {"orange": load_group(ASSETS / "sprites", list(ANIMS), ANIMS)}
-    for skin in ("black", "white", "calico"):
-        sprites[skin] = load_group(ASSETS / "sprites" / "skins" / skin, list(ANIMS), ANIMS)
+    sprites = {}
+    for cat in CAT_IDS:
+        sprites[cat] = load_group(ASSETS / "sprites" / "cats" / cat, list(ANIMS), ANIMS)
     accessories = {name: b64(ASSETS / "accessories" / f"{name}.png") for name in ("beanie", "party", "santa")}
     particles = {name: b64(ASSETS / "particles" / f"{name}.png") for name in ("heart", "zzz", "spark")}
     script = script.replace("const SPRITES = {};", "const SPRITES = " + json.dumps(sprites, separators=(",", ":")) + ";")

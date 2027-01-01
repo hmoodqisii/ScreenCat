@@ -1,63 +1,63 @@
 # ScreenCat
 
-Animated pixel cat for SpringBoard, packaged as a **jinsb source** (JSON + JavaScript). It is not a Cydia/Sileo `.deb`.
+Five animated pixel cats for SpringBoard, packaged as a **jinsb source** (JSON + JavaScript). It is not a Cydia/Sileo `.deb`.
 
 jinsb itself is **not** modified. This repo only publishes a source that jinsb can add.
 
+## Cats
+
+| Id | Look | Personality in code |
+|---|---|---|
+| `orange` | orange | energetic: faster, jumps more |
+| `black` | black | calmer, more sitting |
+| `white` | white | medium pace |
+| `luna` | gray with white paws | slow, often lies down or stretches |
+| `qamar` | brown tabby | curious medium pace |
+
+Each cat has its own 30 movement frames and 50 action frames, plus lick / stretch / lie frames.
+
 ## Compatibility
 
-- Target: jinsb on **iOS 27.0–27.2.1** (jinsb’s own stated range).
-- The owner’s phone is an **iPhone Air on iOS 27.0.1**. That iOS version is inside jinsb’s range. ScreenCat has **not** been run on that phone in this environment.
-- Layout uses `device.width` / `device.height`, so it is written for different iPhone sizes, including Dynamic Island and non-Island tops. Island-specific motion is a best-effort overlay, not a private Island API.
-- jinsb does not work in LiveContainer. Tweaks run only after **Inject**, and they stop when jinsb is closed or the device resprings.
+- Target: jinsb on **iOS 27.0–27.2.1**.
+- Owner device: **iPhone Air, iOS 27.0.1**. That iOS version is inside jinsb’s range. ScreenCat has **not** been run on that phone here.
+- Layout uses `device.width` / `device.height`. Island lick uses a top-center overlay; it does not hook or restyle the real Dynamic Island.
+- Tweaks run only after **Inject**, and stop when jinsb is closed or the device resprings.
 
 ## Add the source
 
-1. Open jinsb → **Sources** → add:
-   ```
-   https://hmoodqisii.github.io/ScreenCat
-   ```
-   or
-   ```
-   https://hmoodqisii.github.io/ScreenCat/repo.json
-   ```
-2. Open the ScreenCat source and install **ScreenCat 1.0.0**.
-3. Tap **Inject**.
-4. Open the ScreenCat tweak settings and turn on **Enable ScreenCat**. The cat stays off until you do that.
+1. jinsb → **Sources** → add `https://hmoodqisii.github.io/ScreenCat`
+2. Install **ScreenCat 1.1.0**
+3. Tap **Inject**
+4. Turn on **Enable ScreenCat**
 
-Until this branch is merged, GitHub Pages still serves `main` (the old 1.0.0-rc1 source). Testers can also add a raw branch URL only if that host serves `repo.json` with HTTP 200.
+Until this branch is merged, GitHub Pages still serves `main` (old rc1). After merge, refresh the source in jinsb.
+
+## Gesture map
+
+| Gesture | Result |
+|---|---|
+| 1 tap on the cat | heart |
+| 2 taps on the cat | playful mode around the screen |
+| 5 taps on the cat | full stop, same idea as Panic Mode |
+| 4 taps on the top-center / Island area | show the cat again **only if it was hidden**, not after a 5-tap stop or Panic |
+| long-press the cat | chase the finger |
+
+After a 5-tap full stop or Panic Mode, turn **Enable ScreenCat** off and on (or turn Panic off) to start again. Changing speed or size does **not** restart it.
 
 ## Settings
 
-| Setting | Default | What it does |
-|---|---|---|
-| Enable ScreenCat | off | Shows the cat |
-| Show again after Inject / respring | off | If off, the cat stays hidden after Inject until you enable it again this session |
-| Panic Mode | off | Hides ScreenCat immediately |
-| Walking speed / Cat size | 2 / 64 | Motion and size |
-| Cat color | orange | orange, black, white, calico |
-| Accessory | none | beanie, party hat, santa hat |
-| Island / top reaction | on | Periodic jump or peek near the top |
-| Chase finger | on | Long-press the cat, then drag |
-| Sleep at night | on | 10pm–7am, device clock |
-| Battery reaction | on | Charge spark / low-battery sit |
-| Particles | on | Hearts and zzz |
+Enable, resume after Inject, Panic, cat, speed, size, accessory, Island lick, volume lick, chase, night sleep, battery, particles.
 
-Triple-tap the cat to hide it. Tap the top-center of the screen 4 times to bring it back.
+**Volume lick** is on by default. The cat walks to the left/volume edge, lowers volume by one step, then restores the saved level. Panic, 5-tap stop, disable, and tweak-off all try to restore that saved level. If the volume cannot be read, the lick is skipped.
 
 ## Panic Mode and recovery
 
-If the overlay misbehaves:
-
-1. Turn on **Panic Mode** in ScreenCat settings.
+1. Turn on **Panic Mode**, or tap the cat 5 times.
 2. Or turn off **Enable ScreenCat**.
-3. Or switch ScreenCat **off** in jinsb’s Tweaks list.
-4. Or uninstall ScreenCat from the source page.
-5. Close jinsb from the app switcher, or respring. jinsb removes SpringBoard tweaks when it is closed or after a respring.
+3. Or switch ScreenCat off in jinsb Tweaks, or uninstall it.
+4. Close jinsb or respring.
 
-Panic Mode only affects ScreenCat. It does not disable other tweaks.
-
-ScreenCat does **not** start the overlay after reboot/respring unless you turned on **Show again after Inject / respring**. jinsb’s own **Inject on launch** is a separate jinsb setting; leave it off if you do not want any tweak to start until you tap Inject.
+ScreenCat does not show the cat after reboot/respring unless **Show again after Inject / respring** is on.
 
 ## Build
 
@@ -68,18 +68,10 @@ python3 tools/qa.py
 node tools/mock_runtime.js tweaks/ScreenCat/tweak.js
 ```
 
-`tools/build.py` writes `packages/screen-cat-1.0.0.json` and sets `repo.json` `sha256` from those exact bytes.
-
 ## Checksum bug in 1.0.0-rc1
 
-jinsb hashes the downloaded package file and compares it to `sha256` in `repo.json`.  
-The rc1 source listed `85b7b91a04a7a87808257006d8d476a16f2488d49d9ebb805035d7e376adafcd`.  
-The published file `packages/screen-cat-1.0.0-rc1.json` hashes to `af7fa1d65d76565dcd3ae42e702a3f71dfdb6dd9a565b60ee342830468e93a85`.
+jinsb hashes the downloaded package bytes. rc1 listed `85b7b91a…` which is the JSON **without** the trailing newline. The served file included the newline and hashed to `af7fa1d6…`. Later builds hash the exact bytes written to disk.
 
-Root cause: the listed hash is the SHA-256 of the JSON **without** the trailing newline. The file that GitHub/Pages actually served **includes** that newline (`json.dumps(..., indent=1)` vs the uploaded file). jinsb hashes the bytes it downloaded, so install failed with “checksum mismatch”.
+## Device testing
 
-1.0.0 hashes the exact bytes of the package file that is committed and served.
-
-## What still needs a real iPhone
-
-See `QA.md`. Overlay drawing, taps, Island gestures, battery, and Inject can only be confirmed on device.
+See `QA.md`. Volume restore and Island lick need a real iPhone.

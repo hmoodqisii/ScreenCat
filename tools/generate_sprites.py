@@ -1,30 +1,25 @@
 #!/usr/bin/env python3
 """Generate ScreenCat pixel-art frames as separate PNG files.
 
-Writes:
-  assets/sprites/<anim>_<nn>.png          default orange skin, 30 movement + 50 action
-  assets/sprites/skins/<skin>/...        palette swaps of the same frames
-  assets/accessories/*.png
-  assets/particles/*.png
-  assets/icon.png
+Each of the five cats gets a full set:
+  30 movement frames + 50 action frames
+plus extra lick / stretch / lie frames used by the new behaviours.
 """
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-SPRITES = ROOT / "assets" / "sprites"
+CATS_DIR = ROOT / "assets" / "sprites" / "cats"
 ACCESSORIES = ROOT / "assets" / "accessories"
 PARTICLES = ROOT / "assets" / "particles"
 
-SCALE = 3  # 16x16 logical pixels -> 48x48 PNG
+SCALE = 3
 W = H = 16
 
-# Palette: . transparent, o outline, f fur, d dark fur, b belly, e eye, p pupil, n nose, w white
-ORANGE = {
+BASE = {
     ".": (0, 0, 0, 0),
     "o": (48, 28, 16, 255),
     "f": (232, 140, 48, 255),
@@ -35,35 +30,34 @@ ORANGE = {
     "n": (232, 96, 112, 255),
     "w": (255, 248, 240, 255),
     "t": (255, 176, 64, 255),
+    "s": (180, 90, 30, 255),
 }
 
-SKINS = {
-    "orange": ORANGE,
+CATS = {
+    "orange": BASE,
     "black": {
-        **ORANGE,
-        "f": (52, 52, 58, 255),
-        "d": (28, 28, 34, 255),
-        "b": (90, 90, 98, 255),
-        "t": (70, 70, 78, 255),
-        "o": (12, 12, 16, 255),
-        "n": (180, 90, 110, 255),
+        **BASE,
+        "f": (52, 52, 58, 255), "d": (28, 28, 34, 255), "b": (90, 90, 98, 255),
+        "t": (70, 70, 78, 255), "o": (12, 12, 16, 255), "n": (180, 90, 110, 255),
+        "s": (36, 36, 42, 255),
     },
     "white": {
-        **ORANGE,
-        "f": (236, 236, 240, 255),
-        "d": (196, 196, 204, 255),
-        "b": (255, 255, 255, 255),
-        "t": (220, 220, 228, 255),
-        "o": (80, 80, 90, 255),
-        "n": (232, 140, 150, 255),
+        **BASE,
+        "f": (236, 236, 240, 255), "d": (196, 196, 204, 255), "b": (255, 255, 255, 255),
+        "t": (220, 220, 228, 255), "o": (80, 80, 90, 255), "n": (232, 140, 150, 255),
+        "s": (210, 210, 218, 255),
     },
-    "calico": {
-        **ORANGE,
-        "f": (240, 168, 72, 255),
-        "d": (48, 40, 36, 255),
-        "b": (255, 236, 210, 255),
-        "t": (210, 90, 40, 255),
-        "o": (40, 24, 16, 255),
+    "luna": {
+        **BASE,
+        "f": (150, 154, 162, 255), "d": (110, 114, 122, 255), "b": (210, 214, 220, 255),
+        "t": (130, 134, 142, 255), "o": (50, 52, 58, 255), "n": (220, 140, 150, 255),
+        "w": (250, 250, 252, 255), "s": (120, 124, 132, 255),
+    },
+    "qamar": {
+        **BASE,
+        "f": (196, 132, 64, 255), "d": (120, 72, 32, 255), "b": (236, 206, 160, 255),
+        "t": (168, 104, 48, 255), "o": (56, 32, 16, 255), "n": (220, 110, 120, 255),
+        "s": (92, 52, 24, 255),
     },
 }
 
@@ -83,21 +77,22 @@ def rect(grid, x, y, w, h, ch):
             put(grid, xx, yy, ch)
 
 
-def cat_base(facing="right", pose="stand", frame=0, eyes="open"):
+def cat_base(cat, facing="right", pose="stand", frame=0, eyes="open"):
     g = blank()
     bob = 0
     if pose == "walk":
         bob = 1 if frame % 2 else 0
     if pose == "jump":
         bob = -2 if frame in (1, 2, 3) else (-1 if frame in (0, 4) else 0)
-    if pose == "sit":
+    if pose in ("sit", "lick"):
         bob = 2
-    if pose == "sleep":
+    if pose in ("sleep", "lie"):
         bob = 3
     if pose == "peek":
         bob = 4
+    if pose == "stretch":
+        bob = 1
 
-    # tail
     tail_y = 8 + bob
     if facing == "left":
         put(g, 13, tail_y, "t")
@@ -112,23 +107,32 @@ def cat_base(facing="right", pose="stand", frame=0, eyes="open"):
         put(g, 13, tail_y - 1, "d")
 
     body_y = 7 + bob
-    # body
-    rect(g, 4, body_y, 8, 5, "f")
-    rect(g, 5, body_y + 1, 6, 3, "b")
-    # outline body
+    if pose == "lie":
+        body_y = 9
+    if pose == "stretch":
+        rect(g, 3, body_y, 10, 4, "f")
+    else:
+        rect(g, 4, body_y, 8, 5, "f")
+        rect(g, 5, body_y + 1, 6, 3, "b")
     for x in range(4, 12):
         put(g, x, body_y - 1, "o")
-        put(g, x, body_y + 5, "o")
-    for y in range(body_y, body_y + 5):
+        put(g, x, min(15, body_y + 5), "o")
+    for y in range(body_y, min(16, body_y + 5)):
         put(g, 3, y, "o")
         put(g, 12, y, "o")
 
-    # head
+    if cat == "qamar":
+        for sx in (5, 7, 9):
+            put(g, sx, body_y + 1, "s")
+            put(g, sx, body_y + 2, "s")
+
     head_y = 2 + bob
-    if pose == "sleep":
+    if pose in ("sleep", "lie"):
         head_y = 5
     if pose == "peek":
         head_y = 6
+    if pose == "lick":
+        head_y = 1
     rect(g, 4, head_y, 8, 5, "f")
     for x in range(4, 12):
         put(g, x, head_y - 1, "o")
@@ -137,7 +141,6 @@ def cat_base(facing="right", pose="stand", frame=0, eyes="open"):
         put(g, 3, y, "o")
         put(g, 12, y, "o")
 
-    # ears
     put(g, 4, head_y - 2, "o")
     put(g, 5, head_y - 2, "f")
     put(g, 5, head_y - 1, "f")
@@ -147,9 +150,8 @@ def cat_base(facing="right", pose="stand", frame=0, eyes="open"):
     put(g, 4, head_y - 1, "o")
     put(g, 11, head_y - 1, "o")
 
-    # face
     eye_y = head_y + 2
-    if eyes == "closed" or pose == "sleep":
+    if eyes == "closed" or pose in ("sleep", "lie"):
         put(g, 6, eye_y, "o")
         put(g, 9, eye_y, "o")
     elif eyes == "happy":
@@ -160,40 +162,40 @@ def cat_base(facing="right", pose="stand", frame=0, eyes="open"):
     else:
         put(g, 6, eye_y, "e")
         put(g, 9, eye_y, "e")
-        look = 0
-        if facing == "left":
-            look = -1
-        elif facing == "right":
-            look = 0
+        look = -1 if facing == "left" else 0
         put(g, 6 + look, eye_y, "p")
         put(g, 9 + look, eye_y, "p")
     put(g, 7, head_y + 3, "n")
     put(g, 8, head_y + 3, "n")
+    if pose == "lick":
+        put(g, 7, head_y + 4, "n")
+        put(g, 8, min(15, head_y + 5), "n")
 
-    # legs
-    leg_y = body_y + 5
-    if pose == "sit" or pose == "sleep":
-        put(g, 5, leg_y, "d")
-        put(g, 10, leg_y, "d")
-        put(g, 5, min(15, leg_y + 1), "o")
-        put(g, 10, min(15, leg_y + 1), "o")
+    paw = "w" if cat == "luna" else "d"
+    leg_y = min(15, body_y + 5)
+    if pose in ("sit", "sleep", "lie", "lick"):
+        put(g, 5, leg_y, paw)
+        put(g, 10, leg_y, paw)
     elif pose == "jump":
         stretch = 1 if frame in (2, 3) else 0
-        put(g, 5, min(15, leg_y + stretch), "d")
-        put(g, 10, min(15, leg_y + stretch), "d")
+        put(g, 5, min(15, leg_y + stretch), paw)
+        put(g, 10, min(15, leg_y + stretch), paw)
     elif pose == "walk":
         step = frame % 4
         left_off = 1 if step in (0, 1) else 0
         right_off = 1 if step in (2, 3) else 0
-        put(g, 5, min(15, leg_y + left_off), "d")
-        put(g, 7, min(15, leg_y + right_off), "d")
-        put(g, 9, min(15, leg_y + left_off), "d")
-        put(g, 11, min(15, leg_y + right_off), "d")
+        put(g, 5, min(15, leg_y + left_off), paw)
+        put(g, 7, min(15, leg_y + right_off), paw)
+        put(g, 9, min(15, leg_y + left_off), paw)
+        put(g, 11, min(15, leg_y + right_off), paw)
+    elif pose == "stretch":
+        put(g, 2, min(15, leg_y), paw)
+        put(g, 13, min(15, leg_y), paw)
     else:
-        put(g, 5, min(15, leg_y), "d")
-        put(g, 7, min(15, leg_y), "d")
-        put(g, 9, min(15, leg_y), "d")
-        put(g, 11, min(15, leg_y), "d")
+        put(g, 5, leg_y, paw)
+        put(g, 7, leg_y, paw)
+        put(g, 9, leg_y, paw)
+        put(g, 11, leg_y, paw)
 
     if pose == "groom":
         paw_x = 6 if frame % 2 == 0 else 9
@@ -206,7 +208,6 @@ def cat_base(facing="right", pose="stand", frame=0, eyes="open"):
         put(g, 14, 4, "t")
         put(g, 13, 5, "t")
     if pose == "peek":
-        # hide lower body
         for y in range(12, 16):
             for x in range(16):
                 g[y][x] = "."
@@ -230,28 +231,44 @@ def save(img: Image.Image, path: Path):
     img.save(path, "PNG")
 
 
-# 30 movement frames
 MOVE = [
-    ("walk_right", 6, lambda i: cat_base("right", "walk", i)),
-    ("walk_left", 6, lambda i: cat_base("left", "walk", i)),
-    ("walk_up", 4, lambda i: cat_base("up", "walk", i)),
-    ("walk_down", 4, lambda i: cat_base("down", "walk", i)),
-    ("jump", 6, lambda i: cat_base("right", "jump", i, "happy" if i in (2, 3) else "open")),
-    ("turn", 4, lambda i: cat_base("right" if i < 2 else "left", "stand", i)),
+    ("walk_right", 6, "walk"),
+    ("walk_left", 6, "walk"),
+    ("walk_up", 4, "walk"),
+    ("walk_down", 4, "walk"),
+    ("jump", 6, "jump"),
+    ("turn", 4, "stand"),
+]
+ACT = [
+    ("sit", 6, "sit"),
+    ("sleep", 8, "sleep"),
+    ("groom", 6, "groom"),
+    ("play", 6, "play"),
+    ("peek", 6, "peek"),
+    ("island_jump", 6, "jump"),
+    ("happy", 4, "stand"),
+    ("chase", 4, "walk"),
+    ("charge", 4, "charge"),
+]
+EXTRA = [
+    ("lick", 6, "lick"),
+    ("stretch", 6, "stretch"),
+    ("lie", 6, "lie"),
 ]
 
-# 50 action frames
-ACT = [
-    ("sit", 6, lambda i: cat_base("right", "sit", i, "open" if i % 3 else "closed")),
-    ("sleep", 8, lambda i: cat_base("right", "sleep", i, "closed")),
-    ("groom", 6, lambda i: cat_base("right", "groom", i)),
-    ("play", 6, lambda i: cat_base("right" if i < 3 else "left", "play", i, "happy")),
-    ("peek", 6, lambda i: cat_base("right", "peek", i)),
-    ("island_jump", 6, lambda i: cat_base("right", "jump", i, "happy")),
-    ("happy", 4, lambda i: cat_base("right", "stand", i, "happy")),
-    ("chase", 4, lambda i: cat_base("right", "walk", i, "happy")),
-    ("charge", 4, lambda i: cat_base("right", "charge", i, "happy")),
-]
+
+def facing_for(name, i):
+    if name == "walk_left":
+        return "left"
+    if name == "walk_up":
+        return "up"
+    if name == "walk_down":
+        return "down"
+    if name == "turn":
+        return "right" if i < 2 else "left"
+    if name == "play":
+        return "right" if i < 3 else "left"
+    return "right"
 
 
 def accessory_hat(kind: str) -> Image.Image:
@@ -269,7 +286,7 @@ def accessory_hat(kind: str) -> Image.Image:
         put(g, 11, 1, "w")
         put(g, 12, 0, "w")
         rect(g, 4, 4, 8, 1, "w")
-    return render(g, ORANGE)
+    return render(g, BASE)
 
 
 def particle(kind: str) -> Image.Image:
@@ -300,7 +317,7 @@ def particle(kind: str) -> Image.Image:
 
 
 def icon() -> Image.Image:
-    return render(cat_base("right", "stand", 0, "happy"), ORANGE).resize((180, 180), Image.NEAREST)
+    return render(cat_base("orange", "right", "stand", 0, "happy"), BASE).resize((180, 180), Image.NEAREST)
 
 
 def main():
@@ -309,15 +326,24 @@ def main():
     if move_count != 30 or act_count != 50:
         raise SystemExit(f"frame counts wrong: move={move_count} act={act_count}")
 
-    written = []
-    for skin, palette in SKINS.items():
-        dest_root = SPRITES if skin == "orange" else SPRITES / "skins" / skin
-        for name, count, maker in MOVE + ACT:
+    written = 0
+    for cat, palette in CATS.items():
+        dest = CATS_DIR / cat
+        dest.mkdir(parents=True, exist_ok=True)
+        for name, count, pose in MOVE + ACT + EXTRA:
             for i in range(count):
-                img = render(maker(i), palette)
-                path = dest_root / f"{name}_{i:02d}.png"
-                save(img, path)
-                written.append(path)
+                eyes = "happy" if name in ("jump", "play", "happy", "chase", "charge", "island_jump") else "open"
+                if name in ("sleep", "lie"):
+                    eyes = "closed"
+                img = render(cat_base(cat, facing_for(name, i), pose, i, eyes), palette)
+                save(img, dest / f"{name}_{i:02d}.png")
+                written += 1
+        # keep a default orange copy at assets/sprites for the original layout
+        if cat == "orange":
+            for name, count, _pose in MOVE + ACT:
+                for i in range(count):
+                    src = dest / f"{name}_{i:02d}.png"
+                    save(Image.open(src), ROOT / "assets" / "sprites" / f"{name}_{i:02d}.png")
 
     for kind in ("beanie", "party", "santa"):
         save(accessory_hat(kind), ACCESSORIES / f"{kind}.png")
@@ -325,9 +351,8 @@ def main():
         save(particle(kind), PARTICLES / f"{kind}.png")
     save(icon(), ROOT / "assets" / "icon.png")
     save(icon(), ROOT / "icon.png")
-
-    print(f"wrote {len(written)} cat frames ({move_count} movement + {act_count} action) x {len(SKINS)} skins")
-    print(f"movement={move_count} action={act_count}")
+    print(f"wrote {written} cat frames for {len(CATS)} cats")
+    print(f"movement={move_count} action={act_count} extra={sum(n for _, n, _ in EXTRA)}")
 
 
 if __name__ == "__main__":

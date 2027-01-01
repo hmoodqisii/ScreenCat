@@ -10,7 +10,8 @@ const prefs = {
   panic: false,
   speed: 2,
   size: 64,
-  skin: "orange",
+  cat: "orange",
+  volumeLick: true,
   accessory: "none",
   islandReact: true,
   chaseFinger: true,
@@ -90,6 +91,9 @@ function check(cond, msg) {
 check(logs.some((l) => l.includes("ScreenCat")), "script starts and logs");
 check(hooks.length === 1, "one gesture hook registered");
 check(prefs.enabled === false, "starts with enable off");
+check(script.includes("fullStopNow"), "full stop implemented");
+check(script.includes("restoreVolume"), "volume restore implemented");
+check(!script.includes("screencat-triple"), "triple-tap hide removed");
 
 prefs.enabled = true;
 if (prefsFn) prefsFn();
@@ -97,7 +101,7 @@ check(true, "onPrefs after enable does not throw");
 
 prefs.panic = true;
 if (prefsFn) prefsFn();
-check(logs.some((l) => l.includes("Panic")), "panic mode logs");
+check(logs.some((l) => l.toLowerCase().includes("panic") || l.includes("full stop")), "panic/full stop logs");
 
 if (switchFn) switchFn(false);
 check(true, "onSwitch off does not throw");
