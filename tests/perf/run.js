@@ -175,7 +175,7 @@ function scenarioFrameLoad() {
   const pack = vm.runInContext("SPRITES.orange", bridge._context);
   let frames = 0;
   for (const name of Object.keys(pack)) frames += pack[name].length;
-  const expected = 5 * frames + 3 + 3;
+  const expected = 5 * frames + 3 + 4;
   record(
     "frame load 5 cats",
     ms <= BUDGETS.frameLoadMs && decoded >= expected,
@@ -334,6 +334,75 @@ function scenarioRoam() {
   return { ok, report };
 }
 
+function scenarioPlayMode() {
+  const report = [];
+  let ok = true;
+  for (const device of DEVICES) {
+    const bridge = boot(device, {
+      resumeAfterInject: true,
+      playMode: true,
+      nightSleep: true,
+      islandReact: true,
+      volumeLick: false,
+      batteryReact: false,
+      particles: true,
+      size: 64,
+      cat: "orange · برتقالي",
+    });
+    enable(bridge);
+    bridge.advance(160);
+    const cols = 4, rows = 6;
+    const seen = new Set();
+    let still = 0, maxStill = 0;
+    let lastX = null, lastY = null;
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    const ticks = Math.round((3 * 60 * 1000) / 80);
+    const samples = [];
+    for (let i = 0; i < ticks; i++) {
+      bridge.advance(80, (dt) => samples.push(dt));
+      const px = vm.runInContext("x", bridge._context);
+      const py = vm.runInContext("y", bridge._context);
+      if (lastX !== null && Math.abs(px - lastX) < 0.6 && Math.abs(py - lastY) < 0.6) still++;
+      else still = 0;
+      if (still > maxStill) maxStill = still;
+      lastX = px; lastY = py;
+      minX = Math.min(minX, px); maxX = Math.max(maxX, px);
+      minY = Math.min(minY, py); maxY = Math.max(maxY, py);
+      const cx = Math.max(0, Math.min(cols - 1, Math.floor((px / device.width) * cols)));
+      const cy = Math.max(0, Math.min(rows - 1, Math.floor((py / device.height) * rows)));
+      seen.add(cx + "," + cy);
+    }
+    const stillSec = (maxStill * 80) / 1000;
+    const coverage = seen.size / (cols * rows);
+    const spanX = (maxX - minX) / device.width;
+    const spanY = (maxY - minY) / device.height;
+    const bumps = bridge.state.logs.filter((l) => l.includes("island bump")).length;
+    const p95 = percentile(samples, 95);
+    const pass = stillSec <= 3.0 && coverage >= 0.70 && spanX >= 0.60 && spanY >= 0.70 && bumps >= 1
+      && p95 <= BUDGETS.tickP95Ms && Math.max(...samples) <= BUDGETS.tickMaxMs;
+    if (!pass) ok = false;
+    const line = `${device.name} still=${stillSec.toFixed(2)}s coverage=${(coverage * 100).toFixed(0)}% spanX=${(spanX * 100).toFixed(0)}% spanY=${(spanY * 100).toFixed(0)}% bumps=${bumps} p95=${p95.toFixed(3)}ms`;
+    report.push(line);
+    record("play mode " + device.name, pass, line);
+
+    for (let i = 0; i < 5; i++) bridge.fireGesture("screencat-cat");
+    const stopped = bridge.state.logs.some((l) => l.includes("full stop"));
+    bridge.setPref("enabled", false);
+    bridge.setPref("enabled", true);
+    bridge.setPref("playMode", true);
+    bridge.advance(240);
+    bridge.setPref("panic", true);
+    const panicGone = bridge.liveTimers().length === 0;
+    bridge.setPref("panic", false);
+    bridge.setPref("enabled", false);
+    const disabled = bridge.liveTimers().length === 0;
+    const safety = stopped && panicGone && disabled;
+    if (!safety) ok = false;
+    record("play mode safety " + device.name, safety, `fiveTap=${stopped} panicTimers=${panicGone} disableTimers=${disabled}`);
+  }
+  return { ok, report };
+}
+
 function scenarioTeardown() {
   const bridge = boot(DEVICES[3], { resumeAfterInject: true });
   const hooksAfterStart = bridge.state.hooks.length;
@@ -370,6 +439,7 @@ async function main() {
     prefs: scenarioPrefStorm(),
     teardown: scenarioTeardown(),
     roam: scenarioRoam(),
+    playMode: scenarioPlayMode(),
   };
 
   if (summary.tick.maxCalls > BUDGETS.maxBridgeCallsPerTick) {

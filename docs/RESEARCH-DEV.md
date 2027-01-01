@@ -59,6 +59,14 @@ Audio: the script bridge documents no sound API, and the package format ships on
 6. Settings presets: Calm, Playful, TikTok. Calm slows roaming. Playful is the current lively default. TikTok raises action frequency and keeps particles on.
 7. Keep Panic, 5-tap stop, volume restore, default-off enable, and the alloc/init image path.
 
+## Settings language and Play Mode
+
+jinsb 2.3.2 draws a source tweak’s settings in `PrefsUI.m`. Each row title is `T(r[@"title"])`, and a choice menu shows `T(option)`. The schema comes from the installed package (`sources_prefs_schema` in `Sources.m`). The settings page keeps that schema in `_rows` from `initWithTweak:`. A script runs in SpringBoard and has no call that edits those titles. Changing a switch notifies the script (`onPrefs`), and the settings page does not rebuild its labels from that switch.
+
+So the Arabic control cannot swap the jinsb settings page at runtime. ScreenCat 1.3.0 uses bilingual labels, Arabic cat names in the cat menu, and an `arabic` switch that the script can read. The limitation is also written in the settings note.
+
+Play Mode is a separate switch. It keeps one cat moving, uses the energetic actions, and treats the top band as a bounce zone drawn by ScreenCat. It does not hook the real Dynamic Island.
+
 ## Deferred
 
 - Sound playback. No documented jinsb script audio API, and no audio file slot in the package.

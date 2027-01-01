@@ -29,6 +29,7 @@ The run fails if any budget in `tests/perf/budgets.json` is exceeded. Raw output
 | Volume stress | Force volume-lick missions, Panic mid-dip, then check exact restore |
 | Pref storm | 80 rapid speed/size/cat changes |
 | Teardown | Panic, then count live timers and attached mock views |
+| Play Mode | 3 virtual minutes on each screen size: stationary time <= 3.0 s, coverage >= 70%, island bumps logged, 5-tap stop, Panic, and disable |
 
 Screen sizes used: SE 375×667, standard 393×852, Pro Max 430×932, Air 420×912. These are layout fixtures, not measured device framebuffers.
 

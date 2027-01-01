@@ -10,7 +10,7 @@
  *   4 taps island -> show again only if the cat was hidden, not after a full stop
  *   long-press    -> chase finger
  */
-const VERSION = "1.2.0";
+const VERSION = "1.3.0";
 const SPRITES = {};
 const ACCESSORIES = {};
 const PARTICLES = {};
@@ -85,7 +85,7 @@ const NEW_ACTIONS = [
     ["circle_walk", 18, 1, { orange: 3, black: 2, white: 2, luna: 1, qamar: 2 }]
 ];
 
-let host = null, catView = null, hatView = null, islandPad = null, islandFx = null;
+let host = null, catView = null, hatView = null, shadowView = null, islandPad = null, islandFx = null;
 let particleViews = [], recognizers = [], gestureTarget = null, panRec = null, stopTimer = null;
 let tickCount = 0, frame = 0, stateUntil = 0;
 let x = 28, y = 220, vx = 1, vy = 0.2, facing = "right", anim = "walk_right";
@@ -104,6 +104,21 @@ let volumeSaved = null, volumeDirty = false, volumeRestoreAt = 0;
 let fxUntil = 0;
 let targetX = 120, targetY = 280, roamLeft = 0, stuckTicks = 0, lastMoveX = 28, lastMoveY = 220;
 let actionMover = false;
+let bumpUntil = 0, lastBumpAt = -999, playAimIsland = 24, blinkLeft = 0;
+const CAT_ALIAS = {
+    orange: "orange", "orange · برتقالي": "orange", "برتقالي": "orange",
+    black: "black", "black · أسود": "black", "أسود": "black",
+    white: "white", "white · أبيض": "white", "أبيض": "white",
+    luna: "luna", "luna · لونا": "luna", "لونا": "luna",
+    qamar: "qamar", "qamar · قمر": "qamar", "قمر": "qamar"
+};
+const ACC_ALIAS = {
+    none: "none", "none · بدون": "none",
+    beanie: "beanie", "beanie · قبعة": "beanie",
+    party: "party", "party · حفلة": "party",
+    santa: "santa", "santa · سانتا": "santa"
+};
+const PLAY_ACTS = ["zoomies", "pounce", "roll_across", "somersault", "backflip", "climb_edge", "leap", "mouse_chase", "laser_chase"];
 
 function numPref(key, fallback) {
     const v = Number(pref(key));
@@ -113,7 +128,19 @@ function boolPref(key) { return pref(key) === true; }
 function panicOn() { return boolPref("panic"); }
 function catId() {
     const s = String(pref("cat") || pref("skin") || "orange");
-    return CATS[s] && SPRITES[s] ? s : "orange";
+    const id = CAT_ALIAS[s] || s;
+    return CATS[id] && SPRITES[id] ? id : "orange";
+}
+function presetId() {
+    const s = String(pref("preset") || "playful");
+    if (s.indexOf("calm") === 0 || s.indexOf("هادئ") >= 0) return "calm";
+    if (s.indexOf("tiktok") === 0 || s.indexOf("تيك") >= 0) return "tiktok";
+    return "playful";
+}
+function hyper() { return boolPref("playMode") || playMode; }
+function accessoryId() {
+    const s = String(pref("accessory") || "none");
+    return ACC_ALIAS[s] || "none";
 }
 function persona() { return CATS[catId()] || CATS.orange; }
 function userEnabled() { return boolPref("enabled") && !panicOn() && !fullStop; }
@@ -131,7 +158,14 @@ function topBand() {
     return { island: island, x: s.w * 0.5 - (island ? 70 : 80), y: island ? 11 : 0, w: island ? 140 : 160, h: island ? 37 : 48 };
 }
 function catSize() { return Math.max(40, Math.min(112, numPref("size", 64))); }
-function walkSpeed() { return Math.max(1, Math.min(6, numPref("speed", 2))) * persona().speed; }
+function walkSpeed() {
+    const base = Math.max(1, Math.min(6, numPref("speed", 2))) * persona().speed;
+    const preset = presetId();
+    if (hyper()) return Math.max(base, 3.2) * 1.55;
+    if (preset === "calm") return base * 0.72;
+    if (preset === "tiktok") return base * 1.18;
+    return base;
+}
 function noteImageError(err) {
     imageBroken = true;
     if (imageErrorLogged) return;
@@ -163,9 +197,10 @@ function framesFor(name) {
     return pack[name] || pack.walk_right || [];
 }
 function currentImage() {
-    const seq = framesFor(anim);
+    const name = blinkLeft > 0 && anim.indexOf("walk") === 0 ? "slow_blink" : anim;
+    const seq = framesFor(name);
     if (!seq.length) return null;
-    return cachedImage(catId() + ":" + anim + ":" + (frame % seq.length), seq[frame % seq.length]);
+    return cachedImage(catId() + ":" + name + ":" + (frame % seq.length), seq[frame % seq.length]);
 }
 function hourNow() {
     try { return Number(cls("NSCalendar").currentCalendar().component_fromDate_(32, cls("NSDate").date())); }
@@ -194,6 +229,14 @@ function walkAnim() {
 function playBounds() {
     const s = screen();
     const size = catSize();
+    if (hyper()) {
+        return {
+            minX: 4,
+            maxX: Math.max(12, s.w - size - 4),
+            minY: 4,
+            maxY: Math.max(28, s.h - size - 8)
+        };
+    }
     const pad = 10;
     const minY = topBand().island ? 58 : 34;
     return {
@@ -223,8 +266,13 @@ function stepToward(speed) {
     const dy = targetY - y;
     const dist = Math.sqrt(dx * dx + dy * dy);
     if (dist < 6) return true;
-    vx = dx / dist;
-    vy = dy / dist;
+    const wantX = dx / dist;
+    const wantY = dy / dist;
+    vx = vx * 0.2 + wantX * 0.8;
+    vy = vy * 0.2 + wantY * 0.8;
+    const mag = Math.sqrt(vx * vx + vy * vy) || 1;
+    vx /= mag;
+    vy /= mag;
     facing = vx >= 0 ? "right" : "left";
     x += vx * speed;
     y += vy * speed;
@@ -334,8 +382,15 @@ function stepIslandFx() {
 
 function place() {
     const size = catSize();
-    if (catView) catView.setFrame_([x, y, size, size]);
-    if (hatView) hatView.setFrame_([x, y - size * 0.18, size, size * 0.55]);
+    const walking = anim.indexOf("walk") === 0 || hyper();
+    const bob = walking ? Math.sin(tickCount / 2.2) * 1.4 : Math.sin(tickCount / 6) * 0.4;
+    if (catView) catView.setFrame_([x, y + bob, size, size]);
+    if (hatView) hatView.setFrame_([x, y + bob - size * 0.18, size, size * 0.55]);
+    if (shadowView) {
+        const squash = walking ? 1 + Math.sin(tickCount / 2.2) * 0.06 : 1;
+        shadowView.setFrame_([x + size * 0.18, y + size - 8, size * 0.64 * squash, 10]);
+        shadowView.setHidden_(!mayShow());
+    }
 }
 function applyImage() {
     const key = catId() + ":" + anim + ":" + (frame % Math.max(1, framesFor(anim).length));
@@ -344,7 +399,7 @@ function applyImage() {
         catView.setImage_(img);
         lastImageKey = key;
     }
-    const acc = String(pref("accessory") || "none");
+    const acc = accessoryId();
     if (!hatView) return;
     if (acc !== "none" && ACCESSORIES[acc] && mayShow()) {
         hatView.setHidden_(false);
@@ -405,6 +460,7 @@ function hideOverlay() {
     clearParticles();
     if (catView) try { catView.setHidden_(true); } catch (_) {}
     if (hatView) try { hatView.setHidden_(true); } catch (_) {}
+    if (shadowView) try { shadowView.setHidden_(true); } catch (_) {}
 }
 function teardown() {
     revertChanges();
@@ -413,6 +469,7 @@ function teardown() {
     sessionArmed = false;
     if (islandPad) { try { islandPad.removeFromSuperview(); } catch (_) {} islandPad = null; }
     if (hatView) { try { hatView.removeFromSuperview(); } catch (_) {} hatView = null; }
+    if (shadowView) { try { shadowView.removeFromSuperview(); } catch (_) {} shadowView = null; }
     if (catView) { try { catView.removeFromSuperview(); } catch (_) {} catView = null; }
     if (host) { try { host.setHidden_(true); } catch (_) {} host = null; }
     recognizers = [];
@@ -467,6 +524,13 @@ function makeHost() {
     whenGone(host, "setHidden:", 1);
 
     const size = catSize();
+    shadowView = cls("UIImageView").alloc().initWithFrame_([x + 8, y + size - 8, size * 0.64, 10]);
+    shadowView.setUserInteractionEnabled_(false);
+    const shadowImg = cachedImage("p:shadow", PARTICLES.shadow);
+    if (shadowImg) shadowView.setImage_(shadowImg);
+    host.addSubview_(shadowView);
+    whenGone(shadowView, "setHidden:", 1);
+
     catView = cls("UIImageView").alloc().initWithFrame_([x, y, size, size]);
     catView.setUserInteractionEnabled_(true);
     catView.setBackgroundColor_(cls("UIColor").clearColor());
@@ -481,7 +545,7 @@ function makeHost() {
     const band = topBand();
     islandPad = cls("UIView").alloc().initWithFrame_([band.x, band.y, band.w, band.h]);
     islandPad.setBackgroundColor_(cls("UIColor").clearColor());
-    islandPad.setUserInteractionEnabled_(true);
+    islandPad.setUserInteractionEnabled_(false);
     host.addSubview_(islandPad);
 
     try { gestureTarget = cls(TARGET).alloc().init(); } catch (_) { gestureTarget = cls(TARGET).alloc(); }
@@ -505,8 +569,10 @@ function hideOnly() {
     if (panRec) panRec.setEnabled_(false);
     if (catView) catView.setHidden_(true);
     if (hatView) hatView.setHidden_(true);
+    if (shadowView) shadowView.setHidden_(true);
     clearParticles();
     if (!host) makeHost();
+    if (islandPad) islandPad.setUserInteractionEnabled_(true);
     if (!stopTimer) stopTimer = every(0.08, tick);
 }
 function bringBack() {
@@ -617,8 +683,46 @@ function finishMission() {
     mission = null;
     setAnim("happy", 10);
 }
+function islandHit() {
+    const band = topBand();
+    const size = catSize();
+    return x < band.x + band.w && x + size > band.x && y < band.y + band.h + 8 && y + size > band.y;
+}
+function bumpIsland() {
+    if (tickCount - lastBumpAt < 18) return;
+    lastBumpAt = tickCount;
+    bumpUntil = tickCount + 10;
+    const band = topBand();
+    y = Math.max(y, band.y + band.h + 6);
+    vy = 1;
+    vx = vx >= 0 ? -1 : 1;
+    x += vx * 10;
+    setAnim("shake_off", 10);
+    pulseIsland();
+    spawnParticle("spark");
+    spawnParticle("spark");
+    playAimIsland = 120;
+    pickTarget(false);
+    targetY = Math.max(targetY, band.y + band.h + 90);
+    log("ScreenCat: island bump");
+}
+function pickPlayAction() {
+    const name = PLAY_ACTS[Math.floor(Math.random() * PLAY_ACTS.length)];
+    const b = playBounds();
+    actionMover = true;
+    setAnim(name, 16);
+    // Alternate corners so Play Mode crosses the whole screen, not just the middle.
+    const corner = tickCount % 4;
+    targetX = (corner === 0 || corner === 3) ? b.minX + 4 : b.maxX - 4;
+    targetY = (corner === 0 || corner === 1) ? b.minY + 8 : b.maxY - 8;
+    roamLeft = 30;
+}
 function chooseIdle() {
     actionMover = false;
+    if (hyper()) {
+        pickPlayAction();
+        return;
+    }
     const night = boolPref("nightSleep") && (hourNow() >= 22 || hourNow() < 7);
     if (night) { setAnim(Math.random() < 0.5 ? "sleep_curl" : "sleep", 50); spawnParticle("zzz"); return; }
     const bat = batteryInfo();
@@ -642,12 +746,17 @@ function tick() {
     if (!mayShow()) {
         hideOverlay();
         if (!host) makeHost();
-        if (islandPad) islandPad.setHidden_(false);
+        if (islandPad) {
+            islandPad.setHidden_(false);
+            islandPad.setUserInteractionEnabled_(true);
+        }
         if (catView) catView.setHidden_(true);
+        if (shadowView) shadowView.setHidden_(true);
         return;
     }
     if (!host || !catView) showOverlay();
     catView.setHidden_(false);
+    if (islandPad) islandPad.setUserInteractionEnabled_(false);
 
     tickCount++;
     frame++;
@@ -659,6 +768,19 @@ function tick() {
     if (boolPref("batteryReact")) {
         if (lastCharge !== null && lastCharge !== 2 && bat.state === 2) { setAnim("charge", 24); spawnParticle("spark"); }
         lastCharge = bat.state;
+    }
+
+    if (hyper()) {
+        playAimIsland--;
+        if (playAimIsland <= 0) {
+            const band = topBand();
+            targetX = band.x + band.w / 2 - size / 2;
+            targetY = Math.max(4, band.y);
+            playAimIsland = 150;
+            setAnim("zoomies", 40);
+            actionMover = true;
+        }
+        if (islandHit()) bumpIsland();
     }
 
     if (chase) {
@@ -678,10 +800,20 @@ function tick() {
         if (actionMover || playMode) stepToward(speed * (anim === "zoomies" ? 1.8 : 1.15));
         else if (anim === "jump" || anim === "island_jump" || anim === "box_jump") y -= Math.sin((tickCount % 12) / 12 * Math.PI) * 1.6;
     } else {
-        if (playMode && tickCount > stateUntil) playMode = false;
+        if (playMode && !boolPref("playMode") && tickCount > stateUntil) playMode = false;
         actionMover = false;
         roamLeft--;
-        if (anim.indexOf("walk") === 0 || playMode) {
+        if (hyper()) {
+            if (tickCount < bumpUntil) {
+                y += 2.4;
+                x += vx * speed;
+            } else if (stepToward(speed)) {
+                playAimIsland = 36;
+                pickPlayAction();
+            } else if (tickCount >= stateUntil && playAimIsland < 40) {
+                pickPlayAction();
+            }
+        } else if (anim.indexOf("walk") === 0 || playMode) {
             if (stepToward(speed * (playMode ? 1.35 : 1))) chooseIdle();
         } else if (tickCount >= stateUntil) {
             chooseIdle();
@@ -706,6 +838,16 @@ function tick() {
     }
 
     if ((anim === "sleep" || anim === "lie") && tickCount % 20 === 0) spawnParticle("zzz");
+    if (blinkLeft > 0) blinkLeft--;
+    else if (anim.indexOf("walk") === 0 && tickCount % 46 === 0) blinkLeft = 3;
+    if (anim.indexOf("walk") === 0 && tickCount % 7 === 0) {
+        const dust = particleViews.length;
+        spawnParticle("spark");
+        if (particleViews.length > dust) {
+            const last = particleViews[particleViews.length - 1];
+            try { last.view.setFrame_([x + catSize() * 0.35, y + catSize() - 16, 14, 14]); last.vy = -0.2; last.life = 8; } catch (_) {}
+        }
+    }
     place();
     applyImage();
     stepParticles();
@@ -720,7 +862,10 @@ function sync() {
     if (!mayShow()) {
         if (!host) makeHost();
         hideOverlay();
-        if (islandPad) islandPad.setHidden_(false);
+        if (islandPad) {
+            islandPad.setHidden_(false);
+            islandPad.setUserInteractionEnabled_(true);
+        }
         if (!stopTimer) stopTimer = every(0.08, tick);
         return;
     }
@@ -738,6 +883,9 @@ onPrefs(() => {
     }
     lastEnabled = en;
     lastPanic = pan;
+    if (boolPref("playMode")) { playMode = true; stateUntil = 0; mission = null; }
+    else playMode = false;
+    if (boolPref("arabic")) log("ScreenCat: Arabic labels are bilingual in jinsb settings");
     imageCache = {};
     lastImageKey = "";
     imageBroken = false;

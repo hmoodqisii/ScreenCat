@@ -58,7 +58,7 @@ def embed_script() -> str:
     for cat in CAT_IDS:
         sprites[cat] = load_group(ASSETS / "sprites" / "cats" / cat, list(ANIMS), ANIMS)
     accessories = {name: b64(ASSETS / "accessories" / f"{name}.png") for name in ("beanie", "party", "santa")}
-    particles = {name: b64(ASSETS / "particles" / f"{name}.png") for name in ("heart", "zzz", "spark")}
+    particles = {name: b64(ASSETS / "particles" / f"{name}.png") for name in ("heart", "zzz", "spark", "shadow")}
     script = script.replace("const SPRITES = {};", "const SPRITES = " + json.dumps(sprites, separators=(",", ":")) + ";")
     script = script.replace("const ACCESSORIES = {};", "const ACCESSORIES = " + json.dumps(accessories, separators=(",", ":")) + ";")
     script = script.replace("const PARTICLES = {};", "const PARTICLES = " + json.dumps(particles, separators=(",", ":")) + ";")

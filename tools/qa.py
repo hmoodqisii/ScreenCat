@@ -79,7 +79,10 @@ def main():
     check(prefs["enabled"]["default"] is False, "enabled defaults off")
     check(prefs["resumeAfterInject"]["default"] is False, "resume after inject defaults off")
     check(prefs["panic"]["default"] is False, "panic defaults off")
-    check(prefs["cat"]["options"] == ["orange", "black", "white", "luna", "qamar"], "five cat choices")
+    check(prefs["cat"]["options"] == ["orange · برتقالي", "black · أسود", "white · أبيض", "luna · لونا", "qamar · قمر"], "five cat choices with Arabic names")
+    check(prefs["playMode"]["default"] is False, "play mode defaults off")
+    check(prefs["arabic"]["default"] is False, "arabic defaults off")
+    check(prefs["preset"]["options"] == ["calm · هادئ", "playful · مرح", "tiktok · تيك توك"], "calm playful tiktok presets")
     check(prefs["volumeLick"]["default"] is True, "volume lick defaults on")
 
     for label, src in [("tweak.js", (ROOT / "tweaks/ScreenCat/tweak.js").read_text(encoding="utf-8")),
