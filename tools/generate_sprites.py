@@ -18,47 +18,52 @@ CATS_DIR = ROOT / "assets" / "sprites" / "cats"
 ACCESSORIES = ROOT / "assets" / "accessories"
 PARTICLES = ROOT / "assets" / "particles"
 
-SCALE = 3
-W = H = 16
+SCALE = 2
+W = H = 32
+SRC = 16
 
 BASE = {
     ".": (0, 0, 0, 0),
-    "o": (48, 28, 16, 255),
-    "f": (232, 140, 48, 255),
-    "d": (196, 96, 28, 255),
-    "b": (255, 214, 160, 255),
+    "o": (42, 24, 14, 255),
+    "f": (236, 146, 52, 255),
+    "d": (188, 92, 28, 255),
+    "b": (255, 220, 176, 255),
     "e": (255, 255, 255, 255),
-    "p": (32, 24, 20, 255),
-    "n": (232, 96, 112, 255),
-    "w": (255, 248, 240, 255),
-    "t": (255, 176, 64, 255),
-    "s": (180, 90, 30, 255),
+    "p": (28, 22, 20, 255),
+    "n": (232, 104, 120, 255),
+    "w": (255, 250, 244, 255),
+    "t": (255, 184, 72, 255),
+    "s": (168, 84, 28, 255),
+    "h": (255, 196, 120, 255),
+    "k": (255, 170, 186, 255),
 }
 
 CATS = {
     "orange": BASE,
     "black": {
         **BASE,
-        "f": (52, 52, 58, 255), "d": (28, 28, 34, 255), "b": (90, 90, 98, 255),
-        "t": (70, 70, 78, 255), "o": (12, 12, 16, 255), "n": (180, 90, 110, 255),
-        "s": (36, 36, 42, 255),
+        "f": (58, 58, 66, 255), "d": (32, 32, 38, 255), "b": (108, 108, 118, 255),
+        "t": (78, 78, 88, 255), "o": (10, 10, 14, 255), "n": (196, 108, 124, 255),
+        "s": (40, 40, 48, 255), "h": (92, 92, 102, 255), "k": (210, 140, 156, 255),
     },
     "white": {
         **BASE,
-        "f": (236, 236, 240, 255), "d": (196, 196, 204, 255), "b": (255, 255, 255, 255),
-        "t": (220, 220, 228, 255), "o": (80, 80, 90, 255), "n": (232, 140, 150, 255),
-        "s": (210, 210, 218, 255),
+        "f": (242, 242, 246, 255), "d": (188, 188, 198, 255), "b": (255, 255, 255, 255),
+        "t": (226, 226, 234, 255), "o": (72, 72, 84, 255), "n": (236, 150, 160, 255),
+        "s": (214, 214, 222, 255), "h": (255, 255, 255, 255), "k": (244, 176, 186, 255),
     },
     "luna": {
         **BASE,
-        "f": (150, 154, 162, 255), "d": (110, 114, 122, 255), "b": (210, 214, 220, 255),
-        "t": (130, 134, 142, 255), "o": (50, 52, 58, 255), "n": (220, 140, 150, 255),
-        "w": (250, 250, 252, 255), "s": (120, 124, 132, 255),
+        "f": (156, 160, 168, 255), "d": (112, 116, 124, 255), "b": (214, 218, 224, 255),
+        "t": (136, 140, 148, 255), "o": (46, 48, 54, 255), "n": (224, 148, 158, 255),
+        "w": (252, 252, 254, 255), "s": (124, 128, 136, 255), "h": (188, 192, 200, 255),
+        "k": (232, 170, 180, 255),
     },
     "qamar": {
         **BASE,
-        "f": (196, 132, 64, 255), "d": (120, 72, 32, 255), "b": (236, 206, 160, 255),
-        "t": (168, 104, 48, 255), "o": (56, 32, 16, 255), "n": (220, 110, 120, 255),
+        "f": (204, 138, 68, 255), "d": (124, 74, 34, 255), "b": (240, 210, 164, 255),
+        "t": (176, 110, 52, 255), "o": (52, 30, 14, 255), "n": (224, 118, 126, 255),
+        "h": (226, 168, 96, 255), "k": (236, 164, 150, 255), "s": (104, 58, 26, 255),
         "s": (92, 52, 24, 255),
     },
 }
@@ -85,143 +90,196 @@ def cat_base(cat, facing="right", pose="stand", frame=0, eyes="open"):
     if pose == "walk":
         bob = 1 if frame % 2 else 0
     if pose == "jump":
-        bob = -2 if frame in (1, 2, 3) else (-1 if frame in (0, 4) else 0)
+        bob = -3 if frame in (1, 2, 3) else (-1 if frame in (0, 4) else 0)
     if pose in ("sit", "lick"):
-        bob = 2
-    if pose in ("sleep", "lie"):
         bob = 3
-    if pose == "peek":
-        bob = 4
-    if pose == "stretch":
-        bob = 1
-
-    tail_y = 8 + bob
-    if facing == "left":
-        put(g, 13, tail_y, "t")
-        put(g, 14, tail_y - 1 - (frame % 2), "t")
-        put(g, 14, tail_y - 2 - (frame % 2), "d")
-    elif facing == "right":
-        put(g, 2, tail_y, "t")
-        put(g, 1, tail_y - 1 - (frame % 2), "t")
-        put(g, 1, tail_y - 2 - (frame % 2), "d")
-    else:
-        put(g, 12, tail_y, "t")
-        put(g, 13, tail_y - 1, "d")
-
-    body_y = 7 + bob
-    if pose == "lie":
-        body_y = 9
-    if pose == "stretch":
-        rect(g, 3, body_y, 10, 4, "f")
-    else:
-        rect(g, 4, body_y, 8, 5, "f")
-        rect(g, 5, body_y + 1, 6, 3, "b")
-    for x in range(4, 12):
-        put(g, x, body_y - 1, "o")
-        put(g, x, min(15, body_y + 5), "o")
-    for y in range(body_y, min(16, body_y + 5)):
-        put(g, 3, y, "o")
-        put(g, 12, y, "o")
-
-    if cat == "qamar":
-        for sx in (5, 7, 9):
-            put(g, sx, body_y + 1, "s")
-            put(g, sx, body_y + 2, "s")
-
-    head_y = 2 + bob
     if pose in ("sleep", "lie"):
-        head_y = 5
+        bob = 5
     if pose == "peek":
-        head_y = 6
-    if pose == "lick":
-        head_y = 1
-    rect(g, 4, head_y, 8, 5, "f")
-    for x in range(4, 12):
-        put(g, x, head_y - 1, "o")
-        put(g, x, head_y + 5, "o")
-    for y in range(head_y, head_y + 5):
-        put(g, 3, y, "o")
-        put(g, 12, y, "o")
+        bob = 7
+    if pose == "stretch":
+        bob = 2
 
-    put(g, 4, head_y - 2, "o")
-    put(g, 5, head_y - 2, "f")
-    put(g, 5, head_y - 1, "f")
-    put(g, 10, head_y - 2, "o")
-    put(g, 11, head_y - 2, "f")
-    put(g, 10, head_y - 1, "f")
-    put(g, 4, head_y - 1, "o")
-    put(g, 11, head_y - 1, "o")
+    def outline_box(x, y, w, h):
+        for xx in range(x, x + w):
+            put(g, xx, y - 1, "o")
+            put(g, xx, y + h, "o")
+        for yy in range(y, y + h):
+            put(g, x - 1, yy, "o")
+            put(g, x + w, yy, "o")
 
-    eye_y = head_y + 2
-    if eyes == "closed" or pose in ("sleep", "lie"):
-        put(g, 6, eye_y, "o")
-        put(g, 9, eye_y, "o")
-    elif eyes == "happy":
-        put(g, 6, eye_y, "p")
-        put(g, 9, eye_y, "p")
-        put(g, 6, eye_y - 1, "o")
-        put(g, 9, eye_y - 1, "o")
+    # Tail with a curve and a frame-based sway.
+    sway = (frame % 4) - 1
+    tail_y = 16 + bob
+    if facing == "left":
+        for i, (tx, ty) in enumerate(((26, tail_y), (28, tail_y - 2), (29, tail_y - 5), (28, tail_y - 8))):
+            put(g, tx, ty + (sway if i > 1 else 0), "t" if i < 3 else "d")
+            put(g, tx + 1, ty + (sway if i > 1 else 0), "o")
+    elif facing == "right":
+        for i, (tx, ty) in enumerate(((5, tail_y), (3, tail_y - 2), (2, tail_y - 5), (3, tail_y - 8))):
+            put(g, tx, ty + (sway if i > 1 else 0), "t" if i < 3 else "d")
+            put(g, tx - 1, ty + (sway if i > 1 else 0), "o")
     else:
-        put(g, 6, eye_y, "e")
-        put(g, 9, eye_y, "e")
-        look = -1 if facing == "left" else 0
-        put(g, 6 + look, eye_y, "p")
-        put(g, 9 + look, eye_y, "p")
-    put(g, 7, head_y + 3, "n")
-    put(g, 8, head_y + 3, "n")
+        put(g, 24, tail_y, "t")
+        put(g, 26, tail_y - 2, "t")
+        put(g, 27, tail_y - 4 + sway, "d")
+
+    body_y = 14 + bob
+    if pose == "lie":
+        body_y = 18
+    if pose == "stretch":
+        rect(g, 6, body_y, 20, 7, "f")
+        rect(g, 8, body_y + 2, 16, 3, "b")
+        outline_box(6, body_y, 20, 7)
+    else:
+        rect(g, 8, body_y, 16, 9, "f")
+        rect(g, 10, body_y + 2, 12, 5, "b")
+        rect(g, 9, body_y + 1, 14, 1, "h")
+        outline_box(8, body_y, 16, 9)
+
+    if cat in ("orange", "qamar"):
+        stripe = "s"
+        for sx in (11, 15, 19):
+            put(g, sx, body_y + 2, stripe)
+            put(g, sx, body_y + 3, stripe)
+            put(g, sx + 1, body_y + 4, stripe)
+        if cat == "qamar":
+            put(g, 13, body_y + 5, stripe)
+            put(g, 17, body_y + 5, stripe)
+
+    head_y = 4 + bob
+    if pose in ("sleep", "lie"):
+        head_y = 10
+    if pose == "peek":
+        head_y = 12
     if pose == "lick":
-        put(g, 7, head_y + 4, "n")
-        put(g, 8, min(15, head_y + 5), "n")
+        head_y = 2
+    rect(g, 8, head_y, 16, 10, "f")
+    rect(g, 10, head_y + 6, 12, 3, "b")
+    outline_box(8, head_y, 16, 10)
+
+    # Ears with pink insides. A one-pixel flick on odd frames.
+    flick = 1 if frame % 5 == 0 else 0
+    put(g, 8, head_y - 3 - flick, "o")
+    put(g, 9, head_y - 3 - flick, "f")
+    put(g, 10, head_y - 2 - flick, "f")
+    put(g, 9, head_y - 1, "k")
+    put(g, 10, head_y - 1, "k")
+    put(g, 23, head_y - 3, "o")
+    put(g, 22, head_y - 3, "f")
+    put(g, 21, head_y - 2, "f")
+    put(g, 22, head_y - 1, "k")
+    put(g, 21, head_y - 1, "k")
+    put(g, 8, head_y - 2, "o")
+    put(g, 23, head_y - 2, "o")
+
+    eye_y = head_y + 3
+    look = -1 if facing == "left" else (1 if facing == "right" else 0)
+    if eyes == "closed" or pose in ("sleep", "lie"):
+        for ex in (12, 19):
+            put(g, ex, eye_y, "o")
+            put(g, ex + 1, eye_y, "o")
+    elif eyes == "happy":
+        for ex in (12, 19):
+            put(g, ex, eye_y, "p")
+            put(g, ex + 1, eye_y - 1, "o")
+            put(g, ex + 2, eye_y, "p")
+    else:
+        for ex in (12, 19):
+            rect(g, ex, eye_y, 3, 3, "e")
+            put(g, ex + 1 + look, eye_y + 1, "p")
+            put(g, ex, eye_y, "w")
+    put(g, 15, head_y + 7, "n")
+    put(g, 16, head_y + 7, "n")
+    put(g, 15, head_y + 8, "k")
+    if pose == "lick":
+        put(g, 15, head_y + 9, "n")
+        put(g, 16, min(31, head_y + 10), "n")
 
     paw = "w" if cat == "luna" else "d"
-    leg_y = min(15, body_y + 5)
+    leg_y = min(30, body_y + 9)
     if pose in ("sit", "sleep", "lie", "lick"):
-        put(g, 5, leg_y, paw)
-        put(g, 10, leg_y, paw)
+        rect(g, 10, leg_y, 3, 2, paw)
+        rect(g, 19, leg_y, 3, 2, paw)
     elif pose == "jump":
-        stretch = 1 if frame in (2, 3) else 0
-        put(g, 5, min(15, leg_y + stretch), paw)
-        put(g, 10, min(15, leg_y + stretch), paw)
+        stretch = 2 if frame in (2, 3) else 0
+        rect(g, 10, min(30, leg_y + stretch), 3, 2, paw)
+        rect(g, 19, min(30, leg_y + stretch), 3, 2, paw)
     elif pose == "walk":
         step = frame % 4
         left_off = 1 if step in (0, 1) else 0
         right_off = 1 if step in (2, 3) else 0
-        put(g, 5, min(15, leg_y + left_off), paw)
-        put(g, 7, min(15, leg_y + right_off), paw)
-        put(g, 9, min(15, leg_y + left_off), paw)
-        put(g, 11, min(15, leg_y + right_off), paw)
+        rect(g, 9, min(30, leg_y + left_off), 3, 2, paw)
+        rect(g, 14, min(30, leg_y + right_off), 3, 2, paw)
+        rect(g, 18, min(30, leg_y + left_off), 3, 2, paw)
+        rect(g, 22, min(30, leg_y + right_off), 2, 2, paw)
     elif pose == "stretch":
-        put(g, 2, min(15, leg_y), paw)
-        put(g, 13, min(15, leg_y), paw)
+        rect(g, 4, min(30, leg_y), 3, 2, paw)
+        rect(g, 25, min(30, leg_y), 3, 2, paw)
     else:
-        put(g, 5, leg_y, paw)
-        put(g, 7, leg_y, paw)
-        put(g, 9, leg_y, paw)
-        put(g, 11, leg_y, paw)
+        rect(g, 10, leg_y, 3, 2, paw)
+        rect(g, 14, leg_y, 3, 2, paw)
+        rect(g, 18, leg_y, 3, 2, paw)
+        rect(g, 22, leg_y, 2, 2, paw)
 
     if pose == "groom":
-        paw_x = 6 if frame % 2 == 0 else 9
-        put(g, paw_x, head_y + 3, "w")
-        put(g, paw_x, head_y + 4, "w")
+        paw_x = 12 if frame % 2 == 0 else 18
+        rect(g, paw_x, head_y + 6, 2, 3, "w")
     if pose == "play":
-        put(g, 13 if facing != "left" else 2, 10 + (frame % 3), "n")
+        put(g, 27 if facing != "left" else 4, 20 + (frame % 3), "n")
     if pose == "charge":
-        put(g, 13, 3, "t")
-        put(g, 14, 4, "t")
-        put(g, 13, 5, "t")
+        put(g, 27, 6, "t")
+        put(g, 28, 8, "t")
+        put(g, 27, 10, "t")
     if pose == "peek":
-        for y in range(12, 16):
-            for x in range(16):
+        for y in range(24, 32):
+            for x in range(32):
                 g[y][x] = "."
     return g
 
 
-def render(grid, palette) -> Image.Image:
+def blank16():
+    return [["." for _ in range(SRC)] for _ in range(SRC)]
+
+
+def put16(grid, x, y, ch):
+    if 0 <= x < SRC and 0 <= y < SRC:
+        grid[y][x] = ch
+
+
+def rect16(grid, x, y, w, h, ch):
+    for yy in range(y, y + h):
+        for xx in range(x, x + w):
+            put16(grid, xx, yy, ch)
+
+
+def downscale_pose(grid32):
+    g = blank16()
+    for y in range(SRC):
+        for x in range(SRC):
+            g[y][x] = grid32[y * 2][x * 2]
+    return g
+
+
+def upscale_pose(grid16):
+    g = blank()
+    for y in range(SRC):
+        for x in range(SRC):
+            ch = grid16[y][x]
+            if ch == ".":
+                continue
+            for dy in range(2):
+                for dx in range(2):
+                    put(g, x * 2 + dx, y * 2 + dy, ch)
+    return g
+
+
+def render(grid, palette, cat="orange", frame=0) -> Image.Image:
     img = Image.new("RGBA", (W * SCALE, H * SCALE), (0, 0, 0, 0))
     px = img.load()
     for y in range(H):
         for x in range(W):
-            color = palette[grid[y][x]]
+            color = palette.get(grid[y][x], (0, 0, 0, 0))
             for dy in range(SCALE):
                 for dx in range(SCALE):
                     px[x * SCALE + dx, y * SCALE + dy] = color
@@ -230,7 +288,7 @@ def render(grid, palette) -> Image.Image:
 
 def save(img: Image.Image, path: Path):
     path.parent.mkdir(parents=True, exist_ok=True)
-    img.save(path, "PNG")
+    img.save(path, "PNG", optimize=True)
 
 
 MOVE = [
@@ -274,21 +332,21 @@ def facing_for(name, i):
 
 
 def accessory_hat(kind: str) -> Image.Image:
-    g = blank()
+    g = blank16()
     if kind == "beanie":
-        rect(g, 4, 1, 8, 3, "n")
-        rect(g, 5, 0, 6, 1, "d")
+        rect16(g, 4, 1, 8, 3, "n")
+        rect16(g, 5, 0, 6, 1, "d")
     elif kind == "party":
-        put(g, 8, 0, "t")
-        rect(g, 7, 1, 3, 1, "n")
-        rect(g, 6, 2, 5, 1, "t")
-        rect(g, 5, 3, 7, 1, "n")
+        put16(g, 8, 0, "t")
+        rect16(g, 7, 1, 3, 1, "n")
+        rect16(g, 6, 2, 5, 1, "t")
+        rect16(g, 5, 3, 7, 1, "n")
     elif kind == "santa":
-        rect(g, 4, 2, 8, 2, "n")
-        put(g, 11, 1, "w")
-        put(g, 12, 0, "w")
-        rect(g, 4, 4, 8, 1, "w")
-    return render(g, BASE)
+        rect16(g, 4, 2, 8, 2, "n")
+        put16(g, 11, 1, "w")
+        put16(g, 12, 0, "w")
+        rect16(g, 4, 4, 8, 1, "w")
+    return render(upscale_pose(g), BASE, "orange", 0)
 
 
 def particle(kind: str) -> Image.Image:
@@ -319,7 +377,7 @@ def particle(kind: str) -> Image.Image:
 
 
 def icon() -> Image.Image:
-    return render(cat_base("orange", "right", "stand", 0, "happy"), BASE).resize((180, 180), Image.NEAREST)
+    return render(cat_base("orange", "right", "stand", 0, "happy"), BASE, "orange", 0).resize((180, 180), Image.NEAREST)
 
 
 def main():
@@ -337,14 +395,16 @@ def main():
                 eyes = "happy" if name in ("jump", "play", "happy", "chase", "charge", "island_jump") else "open"
                 if name in ("sleep", "lie"):
                     eyes = "closed"
-                img = render(cat_base(cat, facing_for(name, i), pose, i, eyes), palette)
+                img = render(cat_base(cat, facing_for(name, i), pose, i, eyes), palette, cat, i)
                 save(img, dest / f"{name}_{i:02d}.png")
                 written += 1
         for name, count, _en, _ar, _line, _mover in NEW_ACTIONS:
             for i in range(count):
                 eyes = "closed" if name.startswith("sleep") or name == "slow_blink" and i in (1, 2) else "open"
                 base = cat_base(cat, "left" if name in ("moonwalk", "hop_back") else "right", "stand", i, eyes)
-                img = render(draw_action(base, name, i, blank, put, rect), palette)
+                # Action poses stay authored on 16x16, then lift to the 32x32 cat.
+                posed = draw_action(downscale_pose(base), name, i, blank16, put16, rect16)
+                img = render(upscale_pose(posed), palette, cat, i)
                 save(img, dest / f"{name}_{i:02d}.png")
                 written += 1
         # keep a default orange copy at assets/sprites for the original layout
