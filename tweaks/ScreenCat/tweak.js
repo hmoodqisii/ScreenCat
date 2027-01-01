@@ -10,7 +10,7 @@
  *   4 taps island -> show again only if the cat was hidden, not after a full stop
  *   long-press    -> chase finger
  */
-const VERSION = "1.1.0";
+const VERSION = "1.1.1";
 const SPRITES = {};
 const ACCESSORIES = {};
 const PARTICLES = {};
@@ -37,6 +37,9 @@ let chase = false, chaseX = 0, chaseY = 0;
 let catTaps = [], islandTaps = [], tapTimer = 0;
 let imageCache = {};
 let lastCharge = null;
+let batteryCache = { level: -1, state: 0, at: -999 };
+let lastImageKey = "";
+const MAX_PARTICLES = 6;
 let mission = null; // island | volume
 let volumeSaved = null, volumeDirty = false, volumeRestoreAt = 0;
 let fxUntil = 0;
@@ -95,11 +98,16 @@ function hourNow() {
     catch (e) { return 12; }
 }
 function batteryInfo() {
+    if (tickCount - batteryCache.at < 12) return batteryCache;
     try {
         const dev = cls("UIDevice").currentDevice();
         dev.setBatteryMonitoringEnabled_(true);
-        return { level: Number(dev.batteryLevel()), state: Number(dev.batteryState()) };
-    } catch (e) { return { level: -1, state: 0 }; }
+        batteryCache = { level: Number(dev.batteryLevel()), state: Number(dev.batteryState()), at: tickCount };
+        return batteryCache;
+    } catch (e) {
+        batteryCache = { level: -1, state: 0, at: tickCount };
+        return batteryCache;
+    }
 }
 function setAnim(name, holdTicks) {
     if (anim !== name) { anim = name; frame = 0; }
@@ -201,8 +209,12 @@ function place() {
     if (hatView) hatView.setFrame_([x, y - size * 0.18, size, size * 0.55]);
 }
 function applyImage() {
+    const key = catId() + ":" + anim + ":" + (frame % Math.max(1, framesFor(anim).length));
     const img = currentImage();
-    if (catView && img) catView.setImage_(img);
+    if (catView && img && key !== lastImageKey) {
+        catView.setImage_(img);
+        lastImageKey = key;
+    }
     const acc = String(pref("accessory") || "none");
     if (!hatView) return;
     if (acc !== "none" && ACCESSORIES[acc] && mayShow()) {
@@ -220,6 +232,10 @@ function spawnParticle(kind) {
         v.setImage_(img);
         v.setUserInteractionEnabled_(false);
         host.addSubview_(v);
+        if (particleViews.length >= MAX_PARTICLES) {
+            try { particleViews[0].view.removeFromSuperview(); } catch (_) {}
+            particleViews.shift();
+        }
         particleViews.push({ view: v, life: 18, vy: kind === "zzz" ? -0.6 : -1.1 });
         whenGone(v, "removeFromSuperview", 0);
     } catch (e) { log("ScreenCat particle:", String(e)); }
@@ -272,6 +288,7 @@ function teardown() {
     if (host) { try { host.setHidden_(true); host.removeFromSuperview(); } catch (_) {} host = null; }
     recognizers = [];
     imageCache = {};
+    lastImageKey = "";
 }
 function addTap(view, name) {
     const rec = cls("UITapGestureRecognizer").alloc().call("initWithTarget:action:", gestureTarget, ACTION);
@@ -577,6 +594,7 @@ onPrefs(() => {
     lastEnabled = en;
     lastPanic = pan;
     imageCache = {};
+    lastImageKey = "";
     sync();
 });
 onSwitch(on => { if (!on) { revertChanges(); teardown(); } else sync(); });

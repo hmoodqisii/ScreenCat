@@ -1,0 +1,336 @@
+#!/usr/bin/env node
+"use strict";
+
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const { createBridge } = require("./bridge");
+
+const ROOT = path.resolve(__dirname, "../..");
+const BUDGETS = JSON.parse(fs.readFileSync(path.join(__dirname, "budgets.json"), "utf8"));
+const REPO = JSON.parse(fs.readFileSync(path.join(ROOT, "repo.json"), "utf8"));
+const PKG = path.join(ROOT, REPO.packages[0].file);
+
+const DEVICES = [
+  { name: "iPhone SE", model: "iPhone14,6", width: 375, height: 667, scale: 2 },
+  { name: "standard", model: "iPhone15,4", width: 393, height: 852, scale: 3 },
+  { name: "Pro Max", model: "iPhone16,2", width: 430, height: 932, scale: 3 },
+  { name: "Air", model: "iPhone18,4", width: 420, height: 912, scale: 3 },
+];
+
+function loadScript() {
+  const body = JSON.parse(fs.readFileSync(PKG, "utf8"));
+  if (!body.script) throw new Error("package has no script");
+  return body.script;
+}
+
+function percentile(values, p) {
+  if (!values.length) return 0;
+  const s = values.slice().sort((a, b) => a - b);
+  const i = Math.min(s.length - 1, Math.max(0, Math.ceil((p / 100) * s.length) - 1));
+  return s[i];
+}
+
+function heapMB() {
+  if (global.gc) global.gc();
+  return process.memoryUsage().heapUsed / (1024 * 1024);
+}
+
+function boot(device, prefs) {
+  const bridge = createBridge({ ...device, prefs });
+  const context = {
+    console, Date, Math, Number, String, JSON, Array, Object,
+    ...bridge.contextExtras(),
+  };
+  vm.createContext(context);
+  vm.runInContext(loadScript(), context);
+  bridge._context = context;
+  return bridge;
+}
+
+function enable(bridge) {
+  bridge.setPref("enabled", true);
+}
+
+const results = [];
+function record(name, ok, detail) {
+  results.push({ name, ok, detail });
+  console.log((ok ? "PASS" : "FAIL") + " " + name + " — " + detail);
+}
+
+function measureTicks(bridge, count) {
+  const samples = [];
+  const calls = [];
+  for (let i = 0; i < count; i++) {
+    const before = bridge.state.bridgeCalls;
+    bridge.advance(80, (dt) => samples.push(dt));
+    calls.push(bridge.state.bridgeCalls - before);
+  }
+  return { samples, calls };
+}
+
+function scenarioTickCost() {
+  const all = [];
+  const callCounts = [];
+  for (const device of DEVICES) {
+    const bridge = boot(device, { resumeAfterInject: true });
+    enable(bridge);
+    bridge.advance(200);
+    const { samples, calls } = measureTicks(bridge, 400);
+    all.push(...samples);
+    callCounts.push(...calls);
+    const p95 = percentile(samples, 95);
+    record(
+      "tick cost " + device.name,
+      p95 <= BUDGETS.tickP95Ms && Math.max(...samples) <= BUDGETS.tickMaxMs,
+      `p95=${p95.toFixed(3)}ms max=${Math.max(...samples).toFixed(3)}ms n=${samples.length}`
+    );
+  }
+  return { p95: percentile(all, 95), max: Math.max(...all), meanCalls: callCounts.reduce((a, b) => a + b, 0) / callCounts.length, maxCalls: Math.max(...callCounts) };
+}
+
+function scenarioRealtimeCadence() {
+  return new Promise((resolve) => {
+    const bridge = createBridge({ prefs: { enabled: true, resumeAfterInject: true, nightSleep: false } });
+    const fires = [];
+    let timerId = null;
+    const context = {
+      console, Date, Math, Number, String, JSON,
+      ...bridge.contextExtras(),
+      every: (sec, fn) => {
+        const interval = Math.max(20, sec * 1000);
+        timerId = setInterval(() => {
+          fires.push(Date.now());
+          fn();
+        }, interval);
+        return () => { if (timerId) clearInterval(timerId); timerId = null; };
+      },
+    };
+    vm.createContext(context);
+    vm.runInContext(loadScript(), context);
+    const start = Date.now();
+    setTimeout(() => {
+      if (timerId) clearInterval(timerId);
+      const elapsed = Date.now() - start;
+      const expected = Math.floor(elapsed / 80);
+      const late = fires.filter((at, i) => i > 0 && (at - fires[i - 1]) > 160).length;
+      const ratio = fires.length ? late / fires.length : 1;
+      const dropped = Math.max(0, expected - fires.length);
+      record(
+        "realtime cadence",
+        fires.length > 0 && ratio <= BUDGETS.realtimeLateRatio && dropped <= Math.ceil(expected * 0.15),
+        `fires=${fires.length} expected≈${expected} lateGaps=${late} dropped≈${dropped} elapsed=${elapsed}ms`
+      );
+      resolve({ fires: fires.length, expected, late, dropped, elapsed });
+    }, BUDGETS.realtimeSeconds * 1000);
+  });
+}
+
+function scenarioLongRun() {
+  const bridge = boot(DEVICES[3], { resumeAfterInject: true, nightSleep: true });
+  enable(bridge);
+  bridge.advance(800);
+  const startHeap = heapMB();
+  const hours = BUDGETS.longRunHours;
+  const ms = Math.round(hours * 3600 * 1000);
+  let maxParticles = 0;
+  const chunk = 60000;
+  for (let done = 0; done < ms; done += chunk) {
+    bridge.advance(Math.min(chunk, ms - done));
+    const particles = bridge.liveViews().filter((v) => v.__cls === "UIImageView").length;
+    if (particles > maxParticles) maxParticles = particles;
+  }
+  const endHeap = heapMB();
+  const growth = endHeap - startHeap;
+  record(
+    "long run memory",
+    growth <= BUDGETS.heapGrowthMB && maxParticles <= BUDGETS.maxLiveParticles + 4,
+    `hours=${hours} heap ${startHeap.toFixed(2)}→${endHeap.toFixed(2)} MB growth=${growth.toFixed(2)} maxImageViews=${maxParticles}`
+  );
+  return { hours, startHeap, endHeap, growth, maxParticles };
+}
+
+function scenarioFrameLoad() {
+  const cats = ["orange", "black", "white", "luna", "qamar"];
+  const bridge = boot(DEVICES[1], { resumeAfterInject: true, particles: true, accessory: "santa" });
+  const t0 = process.hrtime.bigint();
+  const decoded = vm.runInContext(`
+    (function () {
+      let n = 0;
+      const cats = ${JSON.stringify(cats)};
+      for (const cat of cats) {
+        const pack = SPRITES[cat] || {};
+        for (const name of Object.keys(pack)) {
+          for (const b64 of pack[name]) {
+            if (imageFromBase64(b64)) n++;
+          }
+        }
+      }
+      for (const k of Object.keys(ACCESSORIES)) if (imageFromBase64(ACCESSORIES[k])) n++;
+      for (const k of Object.keys(PARTICLES)) if (imageFromBase64(PARTICLES[k])) n++;
+      return n;
+    })()
+  `, bridge._context);
+  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  const expected = 5 * (30 + 50 + 18) + 3 + 3;
+  record(
+    "frame load 5 cats",
+    ms <= BUDGETS.frameLoadMs && decoded >= expected,
+    `time=${ms.toFixed(1)}ms decoded=${decoded} expected>=${expected}`
+  );
+  return { ms, decoded, expected };
+}
+
+function scenarioGestures() {
+  const samples = [];
+  function timeGesture(bridge, name, extra) {
+    const t0 = process.hrtime.bigint();
+    bridge.fireGesture(name, extra);
+    samples.push(Number(process.hrtime.bigint() - t0) / 1e6);
+  }
+  const bridge = boot(DEVICES[3], { resumeAfterInject: true });
+  enable(bridge);
+  bridge.advance(160);
+
+  timeGesture(bridge, "screencat-cat");
+  bridge.advance(80 * 10);
+
+  timeGesture(bridge, "screencat-cat");
+  timeGesture(bridge, "screencat-cat");
+  bridge.advance(80 * 10);
+
+  for (let i = 0; i < 4; i++) timeGesture(bridge, "screencat-island");
+  bridge.advance(80);
+
+  timeGesture(bridge, "screencat-hold", { state: 1 });
+  timeGesture(bridge, "screencat-pan", { state: 2 });
+  timeGesture(bridge, "screencat-pan", { state: 3 });
+
+  for (let i = 0; i < 5; i++) timeGesture(bridge, "screencat-cat");
+  const stopped = bridge.state.logs.some((l) => l.includes("full stop"));
+  const p95 = percentile(samples, 95);
+  record(
+    "gesture latency",
+    p95 <= BUDGETS.gestureP95Ms && stopped,
+    `p95=${p95.toFixed(3)}ms max=${Math.max(...samples).toFixed(3)}ms n=${samples.length} fiveTapStop=${stopped}`
+  );
+  return { p95, max: Math.max(...samples), stopped };
+}
+
+function scenarioVolumeStress() {
+  const original = 0.4375;
+  const bridge = createBridge({ ...DEVICES[2], volume: original, prefs: { resumeAfterInject: true, volumeLick: true, islandReact: false, nightSleep: false } });
+  const context = {
+    console, Date, Math: Object.create(Math), Number, String, JSON, Array, Object,
+    ...bridge.contextExtras(),
+  };
+  context.Math.random = () => 0.1;
+  vm.createContext(context);
+  vm.runInContext(loadScript(), context);
+  bridge.state.volume = original;
+  enable(bridge);
+  let dips = 0;
+  let restores = 0;
+  let panicMidDip = false;
+  for (let i = 0; i < 40; i++) {
+    bridge.advance(80 * 90);
+    if (Math.abs(bridge.state.volume - original) > 1e-9) {
+      dips++;
+      if (!panicMidDip) {
+        panicMidDip = true;
+        bridge.setPref("panic", true);
+        if (Math.abs(bridge.state.volume - original) < 1e-9) restores++;
+        bridge.setPref("panic", false);
+        bridge.setPref("enabled", false);
+        bridge.setPref("enabled", true);
+      }
+    }
+    bridge.advance(80 * 30);
+    if (Math.abs(bridge.state.volume - original) < 1e-9) restores++;
+  }
+  bridge.advance(80 * 40);
+  const ok = Math.abs(bridge.state.volume - original) < 1e-9 && dips > 0 && panicMidDip;
+  record(
+    "volume save/restore stress",
+    ok,
+    `original=${original} final=${bridge.state.volume} observedDips=${dips} restoreChecks=${restores}`
+  );
+  return { original, final: bridge.state.volume, dips, restores, ok };
+}
+
+function scenarioPrefStorm() {
+  const bridge = boot(DEVICES[0], { resumeAfterInject: true });
+  enable(bridge);
+  const cats = ["orange", "black", "white", "luna", "qamar"];
+  const t0 = process.hrtime.bigint();
+  for (let i = 0; i < 80; i++) {
+    bridge.setPref("speed", 1 + (i % 6));
+    bridge.setPref("size", 40 + (i % 10) * 4);
+    bridge.setPref("cat", cats[i % cats.length]);
+    bridge.advance(80);
+  }
+  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  const alive = bridge.liveTimers().length > 0 && bridge.liveViews().length > 0;
+  record("rapid pref changes", alive && ms < 4000, `time=${ms.toFixed(1)}ms timers=${bridge.liveTimers().length} views=${bridge.liveViews().length}`);
+  return { ms, alive };
+}
+
+function scenarioTeardown() {
+  const bridge = boot(DEVICES[3], { resumeAfterInject: true });
+  const hooksAfterStart = bridge.state.hooks.length;
+  enable(bridge);
+  bridge.advance(400);
+  bridge.setPref("panic", true);
+  const timers = bridge.liveTimers().length;
+  const views = bridge.liveViews().filter((v) => v.__cls !== "SBVolumeControl").length;
+  const hooks = bridge.state.hooks.length;
+  record(
+    "panic teardown",
+    timers === 0 && views === 0 && hooks === hooksAfterStart,
+    `timers=${timers} attachedViews=${views} hooks=${hooks} (jinsb keeps the original hook; extras would fail)`
+  );
+  return { timers, views, hooks };
+}
+
+async function main() {
+  if (!fs.existsSync(PKG)) {
+    console.error("missing", PKG);
+    process.exit(1);
+  }
+  console.log("ScreenCat performance harness");
+  console.log("package", PKG);
+  console.log("budgets", JSON.stringify(BUDGETS));
+
+  const summary = {
+    tick: scenarioTickCost(),
+    cadence: await scenarioRealtimeCadence(),
+    longRun: scenarioLongRun(),
+    frames: scenarioFrameLoad(),
+    gestures: scenarioGestures(),
+    volume: scenarioVolumeStress(),
+    prefs: scenarioPrefStorm(),
+    teardown: scenarioTeardown(),
+  };
+
+  if (summary.tick.maxCalls > BUDGETS.maxBridgeCallsPerTick) {
+    record("bridge calls per tick", false, `max=${summary.tick.maxCalls} budget=${BUDGETS.maxBridgeCallsPerTick}`);
+  } else {
+    record("bridge calls per tick", true, `mean=${summary.tick.meanCalls.toFixed(1)} max=${summary.tick.maxCalls}`);
+  }
+
+  const outDir = path.join(__dirname, "out");
+  fs.mkdirSync(outDir, { recursive: true });
+  const report = {
+    measuredAt: new Date().toISOString(),
+    node: process.version,
+    budgets: BUDGETS,
+    summary,
+    results,
+  };
+  fs.writeFileSync(path.join(outDir, "last-run.json"), JSON.stringify(report, null, 2));
+  const failed = results.filter((r) => !r.ok);
+  console.log(`\n${results.length - failed.length} passed, ${failed.length} failed`);
+  process.exit(failed.length ? 1 : 0);
+}
+
+main();

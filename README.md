@@ -26,7 +26,7 @@ Each cat has its own 30 movement frames and 50 action frames, plus lick / stretc
 ## Add the source
 
 1. jinsb → **Sources** → add `https://hmoodqisii.github.io/ScreenCat`
-2. Install **ScreenCat 1.1.0**
+2. Install **ScreenCat 1.1.1**
 3. Tap **Inject**
 4. Turn on **Enable ScreenCat**
 
@@ -66,6 +66,10 @@ python3 tools/generate_sprites.py
 python3 tools/build.py
 python3 tools/qa.py
 node tools/mock_runtime.js tweaks/ScreenCat/tweak.js
+node --expose-gc tests/perf/run.js
+```
+
+Performance method and measured mock results: `docs/PERFORMANCE.md`.
 ```
 
 ## Checksum bug in 1.0.0-rc1

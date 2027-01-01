@@ -1,0 +1,12 @@
+{
+  "tickP95Ms": 1.5,
+  "tickMaxMs": 8,
+  "realtimeLateRatio": 0.08,
+  "realtimeSeconds": 3,
+  "longRunHours": 1.25,
+  "heapGrowthMB": 25,
+  "frameLoadMs": 2500,
+  "gestureP95Ms": 2.5,
+  "maxLiveParticles": 8,
+  "maxBridgeCallsPerTick": 80
+}
