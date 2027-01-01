@@ -26,7 +26,7 @@ Each cat has its own 30 movement frames and 50 action frames, plus lick / stretc
 ## Add the source
 
 1. jinsb → **Sources** → add `https://hmoodqisii.github.io/ScreenCat`
-2. Install **ScreenCat 1.3.0**
+2. Install **ScreenCat 1.4.0**
 3. Tap **Inject**
 4. Turn on **Enable ScreenCat**
 
@@ -42,7 +42,7 @@ Settings labels are bilingual. jinsb draws them from the package and cannot swap
 | 2 taps on the cat | short playful burst around the screen |
 | 5 taps on the cat | full stop, same idea as Panic Mode |
 | 4 taps on the top-center / Island area | show the cat again **only if it was hidden**, not after a 5-tap stop or Panic |
-| long-press the cat | chase the finger |
+| long-press the cat | carry the cat; it follows the finger, struggles, then slips free and falls |
 
 After a 5-tap full stop or Panic Mode, turn **Enable ScreenCat** off and on (or turn Panic off) to start again. Changing speed or size does **not** restart it.
 

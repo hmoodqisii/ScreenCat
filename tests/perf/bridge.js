@@ -270,7 +270,7 @@ function createBridge(options = {}) {
       }
       return;
     }
-    if (s === "locationInView:") return [state.device.width * 0.4, state.device.height * 0.5];
+    if (s === "locationInView:") return (state.panPoint || [state.device.width * 0.4, state.device.height * 0.5]).slice();
     if (s === "initWithBase64EncodedString:options:") {
       state.imageDecodes++;
       t._b64 = a[0];
@@ -311,6 +311,14 @@ function createBridge(options = {}) {
     state,
     liveViews,
     liveTimers,
+    setPan(x, y) { state.panPoint = [x, y]; },
+    addNamedView(cls, frame) {
+      if (!state.namedViews) state.namedViews = {};
+      const view = rawOf(makeObj(cls, { _frame: frame.slice() }));
+      if (!state.namedViews[cls]) state.namedViews[cls] = [];
+      state.namedViews[cls].push(view);
+      return view;
+    },
     setPref(key, value) {
       state.prefs[key] = value;
       for (const fn of state.prefsFns) fn();
@@ -370,7 +378,10 @@ function createBridge(options = {}) {
           if (!name.endsWith(":")) throw new Error("whenGone selector must take one argument: " + name);
           state.gone.push({ obj, sel: name, arg });
         },
-        views: (name) => state.views.filter((v) => v.__cls === name && !v._removed).map(wrap),
+        views: (name) => {
+      const extra = (state.namedViews && state.namedViews[name]) || [];
+      return state.views.filter((v) => v.__cls === name && !v._removed).map(wrap).concat(extra.map(wrap));
+    },
         hook: (c, sel, fn) => { state.hooks.push({ c, sel, fn }); return true; },
         cls: (name) => {
           if (name === "SBFTouchPassThroughWindow") return null;

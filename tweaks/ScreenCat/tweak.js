@@ -10,7 +10,7 @@
  *   4 taps island -> show again only if the cat was hidden, not after a full stop
  *   long-press    -> chase finger
  */
-const VERSION = "1.3.0";
+const VERSION = "1.4.0";
 const SPRITES = {};
 const ACCESSORIES = {};
 const PARTICLES = {};
@@ -105,6 +105,13 @@ let fxUntil = 0;
 let targetX = 120, targetY = 280, roamLeft = 0, stuckTicks = 0, lastMoveX = 28, lastMoveY = 220;
 let actionMover = false;
 let bumpUntil = 0, lastBumpAt = -999, playAimIsland = 24, blinkLeft = 0;
+let carrying = false, holdTicks = 0, falling = false, fallVy = 0, dropProtest = false;
+let particlePool = [];
+let mood = { boredom: 18, annoyance: 4, curiosity: 36, fun: 42, tired: 8 };
+let lastAct = "", actCool = {}, actSerial = 0;
+let grabberY = null, grabberSeen = false, islandSeen = false;
+let propViews = [], provokeUntil = 0, provokeKind = null, provokeStep = 0;
+let signalRead = "approx";
 const CAT_ALIAS = {
     orange: "orange", "orange · برتقالي": "orange", "برتقالي": "orange",
     black: "black", "black · أسود": "black", "أسود": "black",
@@ -339,7 +346,7 @@ function restoreVolume() {
     log("ScreenCat: volume restored to", volumeSaved);
 }
 function nudgeVolumeDown() {
-    if (!boolPref("volumeLick") || panicOn() || fullStop) return;
+    if (!boolPref("realVolume") || !boolPref("volumeLick") || panicOn() || fullStop) return;
     const current = readVolume();
     if (current === null) { log("ScreenCat: volume unreadable, skip lick"); return; }
     if (!volumeDirty) volumeSaved = current;
@@ -412,36 +419,45 @@ function spawnParticle(kind) {
     try {
         const img = cachedImage("p:" + kind, PARTICLES[kind]);
         if (!img) return;
-        const v = cls("UIImageView").alloc().initWithFrame_([x + catSize() * 0.55, y - 8, 22, 22]);
-        v.setImage_(img);
-        v.setUserInteractionEnabled_(false);
-        host.addSubview_(v);
-        if (particleViews.length >= MAX_PARTICLES) {
-            try { particleViews[0].view.removeFromSuperview(); } catch (_) {}
-            particleViews.shift();
+        let slot = null;
+        for (let i = 0; i < particlePool.length; i++) if (particlePool[i].idle) { slot = particlePool[i]; break; }
+        if (!slot) {
+            if (particlePool.length >= MAX_PARTICLES) return;
+            const v = cls("UIImageView").alloc().initWithFrame_([x + catSize() * 0.55, y - 8, 22, 22]);
+            v.setUserInteractionEnabled_(false);
+            host.addSubview_(v);
+            whenGone(v, "setHidden:", 1);
+            slot = { view: v, idle: true, life: 0, vy: -1 };
+            particlePool.push(slot);
         }
-        particleViews.push({ view: v, life: 18, vy: kind === "zzz" ? -0.6 : -1.1 });
-        whenGone(v, "setHidden:", 1);
+        slot.view.setImage_(img);
+        slot.view.setHidden_(false);
+        slot.view.setAlpha_(1);
+        slot.view.setFrame_([x + catSize() * 0.55, y - 8, 22, 22]);
+        slot.idle = false;
+        slot.life = 18;
+        slot.vy = kind === "zzz" ? -0.6 : -1.1;
+        particleViews = particlePool.filter(p => !p.idle);
     } catch (e) { log("ScreenCat particle:", String(e)); }
 }
 function stepParticles() {
-    const keep = [];
-    for (let i = 0; i < particleViews.length; i++) {
-        const p = particleViews[i];
+    for (let i = 0; i < particlePool.length; i++) {
+        const p = particlePool[i];
+        if (p.idle) continue;
         p.life--;
         try {
             const f = p.view.frame();
             p.view.setFrame_([f[0] + 0.3, f[1] + p.vy, f[2], f[3]]);
             p.view.setAlpha_(Math.max(0, p.life / 18));
-            if (p.life <= 0) p.view.removeFromSuperview();
-            else keep.push(p);
-        } catch (e) { try { p.view.removeFromSuperview(); } catch (_) {} }
+            if (p.life <= 0) { p.view.setHidden_(true); p.idle = true; }
+        } catch (e) { try { p.view.setHidden_(true); } catch (_) {} p.idle = true; }
     }
-    particleViews = keep;
+    particleViews = particlePool.filter(p => !p.idle);
 }
 function clearParticles() {
-    for (let i = 0; i < particleViews.length; i++) {
-        try { particleViews[i].view.removeFromSuperview(); } catch (_) {}
+    for (let i = 0; i < particlePool.length; i++) {
+        try { particlePool[i].view.setHidden_(true); } catch (_) {}
+        particlePool[i].idle = true;
     }
     particleViews = [];
 }
@@ -470,6 +486,11 @@ function teardown() {
     if (islandPad) { try { islandPad.removeFromSuperview(); } catch (_) {} islandPad = null; }
     if (hatView) { try { hatView.removeFromSuperview(); } catch (_) {} hatView = null; }
     if (shadowView) { try { shadowView.removeFromSuperview(); } catch (_) {} shadowView = null; }
+    for (let i = 0; i < particlePool.length; i++) {
+        try { particlePool[i].view.removeFromSuperview(); } catch (_) {}
+    }
+    particlePool = [];
+    clearProps();
     if (catView) { try { catView.removeFromSuperview(); } catch (_) {} catView = null; }
     if (host) { try { host.setHidden_(true); } catch (_) {} host = null; }
     recognizers = [];
@@ -615,26 +636,84 @@ function onCatTap() {
     tapTimer = tickCount + 8;
     if (catTaps.length >= 5) resolveCatTaps();
 }
+function homeRestY() {
+    const s = screen();
+    return Math.max(8, s.h - catSize() - 22);
+}
+function homeBarRect() {
+    try {
+        const found = views("SBHomeGrabberView");
+        if (found && found.length) {
+            const f = found[0].frame();
+            if (f && f.length >= 4 && f[2] > 8) {
+                signalRead = "grabber";
+                return f;
+            }
+        }
+        const pill = views("MTLumaDodgePillView");
+        if (pill && pill.length) {
+            const f = pill[0].frame();
+            if (f && f.length >= 4 && f[2] > 8) {
+                signalRead = "pill";
+                return f;
+            }
+        }
+    } catch (_) {}
+    const s = screen();
+    signalRead = "approx";
+    return [s.w * 0.5 - 67, s.h - 21, 134, 5];
+}
+function startFall(protest) {
+    carrying = false;
+    falling = true;
+    fallVy = 1.2;
+    dropProtest = !!protest;
+    setAnim("fall", 80);
+    if (panRec) panRec.setEnabled_(false);
+    log("ScreenCat: fall");
+}
 function onHold(recognizer) {
-    if (!boolPref("chaseFinger") || !mayShow()) return;
-    if (Number(recognizer.state()) === 1) {
-        chase = true;
+    if (!mayShow()) return;
+    const state = Number(recognizer.state());
+    if (state === 1) {
+        carrying = true;
+        falling = false;
+        holdTicks = 0;
+        chase = false;
         playMode = false;
         if (panRec) panRec.setEnabled_(true);
-        setAnim("chase", 8);
-        spawnParticle("spark");
+        setAnim("struggle", 8);
+        mood.annoyance = Math.min(100, mood.annoyance + 8);
+        log("ScreenCat: carry");
+    } else if (state === 3 || state === 4 || state === 5) {
+        if (carrying) {
+            const bar = homeBarRect();
+            const size = catSize();
+            const onBar = y + size > bar[1] - 8 && x + size > bar[0] && x < bar[0] + bar[2];
+            startFall(onBar);
+        }
     }
 }
 function onPan(recognizer) {
-    if (!chase || !host) return;
+    if (!host) return;
     try {
         const p = recognizer.locationInView_(host);
-        chaseX = Number(p[0]); chaseY = Number(p[1]);
+        chaseX = Number(p[0]);
+        chaseY = Number(p[1]);
     } catch (_) {}
     const state = Number(recognizer.state());
-    if (state === 3 || state === 4) {
-        chase = false;
-        if (panRec) panRec.setEnabled_(false);
+    if (carrying) {
+        const size = catSize();
+        x = chaseX - size / 2;
+        y = chaseY - size / 2;
+    } else if (chase && boolPref("chaseFinger")) {
+        // Chase stays a separate behavior: a pan after chase has started follows the finger target.
+    }
+    if ((state === 3 || state === 4) && carrying) {
+        const bar = homeBarRect();
+        const size = catSize();
+        const onBar = y + size > bar[1] - 8 && x + size > bar[0] && x < bar[0] + bar[2];
+        startFall(onBar);
     }
 }
 function onIslandTap() {
@@ -721,6 +800,33 @@ function chooseIdle() {
     actionMover = false;
     if (hyper()) {
         pickPlayAction();
+        noteAction(anim);
+        return;
+    }
+    if (boolPref("provocation") && mood.boredom > 55 && cooled("provoke") && Math.random() < 0.35) {
+        mood.boredom = 10;
+        noteAction("provoke");
+        startProvoke(Math.random() < 0.5 ? "volume" : "network");
+        return;
+    }
+    if (mood.tired > 70 && cooled("sleep_curl")) {
+        mood.tired = 20;
+        noteAction("sleep_curl");
+        setAnim("sleep_curl", 28);
+        return;
+    }
+    if (mood.curiosity > 60 && cooled("island_jump") && boolPref("islandReact")) {
+        mood.curiosity = 20;
+        noteAction("island_jump");
+        startMission("island");
+        return;
+    }
+    if (boolPref("chaseFinger") && mood.fun > 50 && cooled("chase") && Math.random() < 0.2) {
+        chase = true;
+        chaseX = x + 40;
+        chaseY = y;
+        noteAction("chase");
+        setAnim("chase", 16);
         return;
     }
     const night = boolPref("nightSleep") && (hourNow() >= 22 || hourNow() < 7);
@@ -732,9 +838,157 @@ function chooseIdle() {
     if (volumeDirty) { pickTarget(false); setAnim(walkAnim()); return; }
     if (boolPref("volumeLick") && Math.random() < 0.12) { startMission("volume"); return; }
     if (anim.indexOf("walk") !== 0) { pickTarget(false); setAnim(walkAnim()); return; }
-    if (Math.random() < persona().roam) { pickTarget(false); setAnim(walkAnim()); return; }
-    if (Math.random() < persona().lie) { setAnim(catId() === "luna" ? "loaf" : "stretch_side", 18); return; }
+    if (Math.random() < persona().roam) { pickTarget(false); setAnim(walkAnim()); noteAction(anim); return; }
+    if (Math.random() < persona().lie && cooled("loaf")) { setAnim(catId() === "luna" ? "loaf" : "stretch_side", 18); noteAction(anim); return; }
     pickNewAction();
+    if (anim === lastAct) pickNewAction();
+    noteAction(anim);
+}
+
+function clearProps() {
+    for (let i = 0; i < propViews.length; i++) {
+        try { propViews[i].removeFromSuperview(); } catch (_) {}
+    }
+    propViews = [];
+    provokeKind = null;
+    provokeUntil = 0;
+    provokeStep = 0;
+}
+function addProp(frame) {
+    if (!host) return null;
+    const v = cls("UIView").alloc().initWithFrame_(frame);
+    v.setUserInteractionEnabled_(false);
+    v.setBackgroundColor_(cls("UIColor").clearColor());
+    try { v.layer().setBorderWidth_(2); v.layer().setCornerRadius_(4); } catch (_) {}
+    host.addSubview_(v);
+    whenGone(v, "setHidden:", 1);
+    propViews.push(v);
+    return v;
+}
+function startProvoke(kind) {
+    clearProps();
+    provokeKind = kind;
+    provokeStep = 0;
+    provokeUntil = tickCount + 48;
+    const s = screen();
+    if (kind === "volume") {
+        x = 8;
+        y = Math.max(80, s.h * 0.28);
+        addProp([6, y - 10, 18, 90]);
+        addProp([8, y + 40, 14, 16]);
+        setAnim("paw_floor", 20);
+        if (boolPref("realVolume")) nudgeVolumeDown();
+        log("ScreenCat: volume visual");
+    } else {
+        x = Math.max(8, s.w - catSize() - 36);
+        y = 28;
+        addProp([s.w - 54, 14, 28, 12]);
+        setAnim("jump", 16);
+        log("ScreenCat: network tug");
+    }
+}
+function stepProvoke() {
+    if (!provokeKind) return false;
+    provokeStep++;
+    if (provokeKind === "volume" && propViews[1]) {
+        const travel = 20 + Math.round(Math.sin(provokeStep / 3) * 28);
+        try { propViews[1].setFrame_([8, y + travel, 14, 16]); } catch (_) {}
+        x = 8;
+    }
+    if (provokeKind === "network" && propViews[0]) {
+        const s = screen();
+        const stretch = Math.min(46, 28 + provokeStep);
+        try { propViews[0].setFrame_([s.w - 54 - (stretch - 28), 14, stretch, 12]); } catch (_) {}
+        if (provokeStep === 28) {
+            startFall(false);
+            mood.fun = Math.min(100, mood.fun + 20);
+            playMode = true;
+            log("ScreenCat: network snap");
+        }
+    }
+    if (tickCount >= provokeUntil) {
+        if (provokeKind === "volume") {
+            restoreVolume();
+            log("ScreenCat: volume visual restored");
+        }
+        clearProps();
+        if (falling) return true;
+        playMode = false;
+    }
+    return true;
+}
+function noteAction(name) {
+    if (name && name === lastAct && name.indexOf("walk") !== 0) log("ScreenCat: repeated action", name);
+    lastAct = name;
+    actSerial++;
+    actCool[name] = tickCount + 36;
+}
+function cooled(name) {
+    return name !== lastAct && (!actCool[name] || tickCount >= actCool[name]);
+}
+function updateMood() {
+    mood.boredom = Math.min(100, mood.boredom + 0.35);
+    mood.tired = Math.min(100, mood.tired + 0.08);
+    mood.curiosity = Math.min(100, mood.curiosity + 0.12);
+    mood.fun = Math.max(0, mood.fun - 0.05);
+    if (carrying) mood.annoyance = Math.min(100, mood.annoyance + 0.8);
+    else mood.annoyance = Math.max(0, mood.annoyance - 0.2);
+}
+function observeHome() {
+    const bar = homeBarRect();
+    if (grabberY !== null && bar[1] < grabberY - 2) {
+        targetX = bar[0];
+        targetY = Math.max(8, bar[1] - catSize() + 8);
+        setAnim("jump", 12);
+        actionMover = true;
+        log("ScreenCat: home bar jump");
+        if (Math.random() < 0.45) {
+            const band = topBand();
+            targetX = band.x;
+            targetY = band.y + band.h;
+        }
+    }
+    grabberY = bar[1];
+    grabberSeen = signalRead !== "approx";
+}
+function stepCarryOrFall() {
+    const size = catSize();
+    if (carrying) {
+        holdTicks++;
+        if (chaseX || chaseY) {
+            x = chaseX - size / 2;
+            y = chaseY - size / 2;
+        }
+        if (holdTicks < 16) setAnim("struggle");
+        else if (holdTicks < 52) {
+            setAnim("bored");
+            if (holdTicks === 16) spawnParticle("zzz");
+        } else {
+            log("ScreenCat: slipped free");
+            startFall(false);
+        }
+        return true;
+    }
+    if (!falling) return false;
+    fallVy += 1.15;
+    y += fallVy;
+    x += Math.sin(tickCount / 2) * 0.6;
+    setAnim(y + size >= homeRestY() - 2 ? "land" : "fall");
+    if (y >= homeRestY()) {
+        y = homeRestY();
+        falling = false;
+        fallVy = 0;
+        setAnim("land", 10);
+        spawnParticle("spark");
+        log("ScreenCat: landed on home bar");
+        if (dropProtest) {
+            dropProtest = false;
+            setAnim("hiss", 14);
+            spawnParticle("spark");
+            log("ScreenCat: home bar protest");
+        }
+    }
+    return true;
 }
 
 function tick() {
@@ -768,6 +1022,29 @@ function tick() {
     if (boolPref("batteryReact")) {
         if (lastCharge !== null && lastCharge !== 2 && bat.state === 2) { setAnim("charge", 24); spawnParticle("spark"); }
         lastCharge = bat.state;
+    }
+
+    updateMood();
+    observeHome();
+    if (stepCarryOrFall()) {
+        place();
+        applyImage();
+        stepParticles();
+        stepIslandFx();
+        return;
+    }
+    if (chase && tickCount >= stateUntil && anim === "chase") chase = false;
+    if (stepProvoke() && !falling) {
+        place();
+        applyImage();
+        stepParticles();
+        return;
+    }
+    if (falling && stepCarryOrFall()) {
+        place();
+        applyImage();
+        stepParticles();
+        return;
     }
 
     if (hyper()) {
@@ -824,7 +1101,7 @@ function tick() {
     if (x < b.minX) { x = b.minX; pickTarget(true); }
     if (x > b.maxX) { x = b.maxX; pickTarget(true); }
     if (y < b.minY) { y = b.minY; pickTarget(true); }
-    if (y > b.maxY) { y = b.maxY; pickTarget(true); }
+    if (y > b.maxY && !falling) { y = b.maxY; pickTarget(true); }
     if (Math.abs(x - lastMoveX) < 0.4 && Math.abs(y - lastMoveY) < 0.4) stuckTicks++;
     else stuckTicks = 0;
     lastMoveX = x;

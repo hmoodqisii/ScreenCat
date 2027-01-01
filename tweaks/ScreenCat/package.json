@@ -1,7 +1,7 @@
 {
   "id": "screen-cat",
   "name": "ScreenCat",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "author": "ScreenCat",
   "description": "Five pixel cats on SpringBoard. Off until you enable one.",
   "section": "SpringBoard",
@@ -17,11 +17,13 @@
     { "key": "accessory", "title": "Accessory / الإكسسوار", "kind": "choice", "default": "none · بدون", "options": ["none · بدون", "beanie · قبعة", "party · حفلة", "santa · سانتا"] },
     { "key": "islandReact", "title": "Lick the top area / يلحس أعلى الشاشة", "kind": "switch", "default": true },
     { "key": "volumeLick", "title": "Lick volume, then restore / يلحس الصوت ثم يرجعه", "kind": "switch", "default": true },
-    { "key": "chaseFinger", "title": "Chase finger after long-press / يتبع الإصبع بعد الضغط", "kind": "switch", "default": true },
+    { "key": "chaseFinger", "title": "Sometimes chase / يطارد أحياناً", "kind": "switch", "default": true },
+    { "key": "provocation", "title": "Provocation Mode / وضع المقالب", "kind": "switch", "default": false },
+    { "key": "realVolume", "title": "Allow real volume changes / يسمح بتغيير الصوت الحقيقي", "kind": "switch", "default": false },
     { "key": "nightSleep", "title": "Sleep at night / ينام بالليل", "kind": "switch", "default": true },
     { "key": "batteryReact", "title": "React to battery / يتفاعل مع البطارية", "kind": "switch", "default": true },
     { "key": "particles", "title": "Hearts, zzz, and dust / قلوب ونوم وغبار", "kind": "switch", "default": true },
     { "key": "arabic", "title": "العربية / Arabic", "kind": "switch", "default": false },
-    { "kind": "note", "title": "Look: cat, size, accessory. Motion: preset, speed, Play Mode. Reactions: island, volume, battery, night. Safety: Enable starts off. Panic and 5 taps stop the cat. 4 taps on the top-center bring it back only if it was hidden. Volume lick restores the previous volume. Play Mode keeps the cat moving and bounces it off the top area without changing the real Dynamic Island. Arabic: jinsb draws these labels from the package and cannot swap them when the Arabic switch changes. Labels are bilingual, and cat names include برتقالي، أسود، أبيض، لونا، قمر. The switch is saved for ScreenCat; it cannot rewrite the jinsb settings page. الشكل: القط والحجم. الحركة: الوضع والسرعة ووضع اللعب. الأمان: التشغيل مطفي أولاً. الإيقاف الفوري وخمس ضغطات توقف القط." }
+    { "kind": "note", "title": "Long-press the cat to carry it. It struggles, gets bored, then slips free and falls to the Home Indicator. Provocation Mode draws a fake volume slider and a fake signal tug. Real volume changes only if Allow real volume changes is on, and the old level is restored. Home-bar motion is read from SBHomeGrabberView when that view is visible; otherwise ScreenCat uses the usual bottom position. The Dynamic Island stays an overlay play zone. Arabic labels stay bilingual because jinsb cannot swap settings titles at runtime. اضغط مطولاً لحمل القط. المقالب ترسم شريط صوت وهمي. الصوت الحقيقي يتغير فقط إذا سمحت بذلك ثم يرجع كما كان." }
   ]
 }
