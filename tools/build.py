@@ -16,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from action_poses import NEW_COUNTS
+from extended_pack import EXT_COUNTS
 
 ROOT = Path(__file__).resolve().parents[1]
 TWEAK = ROOT / "tweaks" / "ScreenCat"
@@ -48,7 +49,10 @@ ACT = {
     "island_jump": 6, "happy": 4, "chase": 4, "charge": 4
 }
 EXTRA = {"lick": 6, "stretch": 6, "lie": 6, "struggle": 4, "bored": 4, "fall": 4, "land": 4}
-ANIMS = {**MOVE, **ACT, **EXTRA, **NEW_COUNTS}
+# Sheets keep 4 frames. The jinsb package embeds 3 extended frames per action so the
+# JSON stays under the 2 MB package limit. Runtime reads the embedded frame count.
+EXT_EMBED = {name: min(3, count) for name, count in EXT_COUNTS.items()}
+ANIMS = {**MOVE, **ACT, **EXTRA, **NEW_COUNTS, **EXT_EMBED}
 CAT_IDS = ("orange", "black", "white", "luna", "qamar")
 
 

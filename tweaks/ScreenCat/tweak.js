@@ -10,7 +10,7 @@
  *   4 taps island -> show again only if the cat was hidden, not after a full stop
  *   long-press    -> chase finger
  */
-const VERSION = "1.4.0";
+const VERSION = "1.5.0";
 const SPRITES = {};
 const ACCESSORIES = {};
 const PARTICLES = {};
@@ -93,6 +93,7 @@ let hiddenOnly = false, sessionArmed = false, fullStop = false, playMode = false
 let chase = false, chaseX = 0, chaseY = 0;
 let catTaps = [], islandTaps = [], tapTimer = 0;
 let imageCache = {};
+let cacheOrder = [];
 let imageBroken = false;
 let imageErrorLogged = false;
 let lastCharge = null;
@@ -126,6 +127,12 @@ const ACC_ALIAS = {
     santa: "santa", "santa · سانتا": "santa"
 };
 const PLAY_ACTS = ["zoomies", "pounce", "roll_across", "somersault", "backflip", "climb_edge", "leap", "mouse_chase", "laser_chase"];
+const BELLY_IDLE = ["belly_lie", "belly_stretch", "belly_head_up", "belly_sleep", "belly_tail_swish", "belly_look", "belly_bored", "belly_curious"];
+const BELLY_TOUCH = ["belly_touch_look", "belly_touch_ear", "belly_touch_blink", "belly_touch_kick", "belly_touch_puzzled", "belly_touch_surprise", "belly_touch_tail", "belly_touch_grab_hand", "belly_touch_away", "belly_touch_roll", "belly_touch_annoyed", "belly_touch_fake_sleep", "belly_touch_enjoy", "belly_touch_to_play", "belly_touch_return"];
+const EXT_IDLE = ["fall_back", "wobble_fall", "sit_unbothered", "face_happy", "face_curious", "face_sleepy", "clean_face", "wash_ears", "scratch_head", "slow_walk", "look_up", "look_behind", "wave_paw", "hide_peek", "play_swat", "play_catch", "shiver", "yawn"];
+function bellyPose() {
+    return anim === "lie" || anim === "sleep_belly" || anim.indexOf("belly_") === 0;
+}
 
 function numPref(key, fallback) {
     const v = Number(pref(key));
@@ -193,10 +200,17 @@ function imageFromBase64(b64) {
         return null;
     }
 }
+const CACHE_MAX = 96;
 function cachedImage(key, b64) {
     if (imageCache[key]) return imageCache[key];
     const img = imageFromBase64(b64);
-    if (img) imageCache[key] = img;
+    if (!img) return null;
+    imageCache[key] = img;
+    cacheOrder.push(key);
+    while (cacheOrder.length > CACHE_MAX) {
+        const old = cacheOrder.shift();
+        if (old !== key) delete imageCache[old];
+    }
     return img;
 }
 function framesFor(name) {
@@ -495,6 +509,7 @@ function teardown() {
     if (host) { try { host.setHidden_(true); } catch (_) {} host = null; }
     recognizers = [];
     imageCache = {};
+    cacheOrder = [];
     lastImageKey = "";
 }
 function addTap(view, name) {
@@ -625,6 +640,14 @@ function resolveCatTaps() {
         return;
     }
     if (n === 1) {
+        if (bellyPose()) {
+            const pick = BELLY_TOUCH[Math.floor(Math.random() * BELLY_TOUCH.length)];
+            setAnim(pick, 16);
+            noteAction(pick);
+            spawnParticle("heart");
+            log("ScreenCat: belly touch", pick);
+            return;
+        }
         setAnim("happy", 12);
         spawnParticle("heart");
     }
@@ -840,6 +863,15 @@ function chooseIdle() {
     if (anim.indexOf("walk") !== 0) { pickTarget(false); setAnim(walkAnim()); return; }
     if (Math.random() < persona().roam) { pickTarget(false); setAnim(walkAnim()); noteAction(anim); return; }
     if (Math.random() < persona().lie && cooled("loaf")) { setAnim(catId() === "luna" ? "loaf" : "stretch_side", 18); noteAction(anim); return; }
+    if (Math.random() < 0.42) {
+        const pool = mood.tired > 45 ? BELLY_IDLE : EXT_IDLE;
+        const name = pool[Math.floor(Math.random() * pool.length)];
+        if (cooled(name)) {
+            setAnim(name, 16);
+            noteAction(name);
+            return;
+        }
+    }
     pickNewAction();
     if (anim === lastAct) pickNewAction();
     noteAction(anim);
@@ -1164,6 +1196,7 @@ onPrefs(() => {
     else playMode = false;
     if (boolPref("arabic")) log("ScreenCat: Arabic labels are bilingual in jinsb settings");
     imageCache = {};
+    cacheOrder = [];
     lastImageKey = "";
     imageBroken = false;
     imageErrorLogged = false;

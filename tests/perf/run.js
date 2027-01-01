@@ -534,6 +534,18 @@ function scenarioInteractions() {
   record("home bar jump signal", jumped, `jumpLog=${jumped}`);
   if (!jumped) ok = false;
 
+  const belly = boot(DEVICES[1], { resumeAfterInject: true, nightSleep: false, islandReact: false, volumeLick: false, batteryReact: false, particles: false });
+  enable(belly);
+  belly.advance(160);
+  vm.runInContext("anim = 'belly_lie'; stateUntil = tickCount + 40;", belly._context);
+  belly.fireGesture("screencat-cat");
+  belly.advance(80 * 10);
+  const bellyTap = belly.state.logs.some((l) => l.includes("belly touch"));
+  for (let i = 0; i < 5; i++) belly.fireGesture("screencat-cat");
+  const bellyStop = belly.state.logs.some((l) => l.includes("full stop"));
+  record("belly touch keeps stop gesture", bellyTap && bellyStop, `bellyTap=${bellyTap} fiveTapStop=${bellyStop}`);
+  if (!(bellyTap && bellyStop)) ok = false;
+
   return { ok, report };
 }
 

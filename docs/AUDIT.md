@@ -150,6 +150,10 @@ jinsb reference remains `34306/jinsb` `main` at `f1e25e5` (2.3.2).
 
 Heap note: 1.3.0 grew about 3.85 MB in the 1.25 h mock run because each dust puff allocated a new `UIImageView` and a `whenGone` record. 1.4.0 reuses a pool of particle views.
 
+## 1.5.0 sprite package
+
+jinsb `Sources.m` rejects a package file larger than 2 MB (`kMaxPackage`). A source `repo.json` may list more than one package, but each package is a separate tweak. A second tweak cannot hand decoded sprites to ScreenCat. Runtime palette swap would need pixel drawing APIs the script bridge does not provide. ScreenCat 1.5.0 therefore stays one package, keeps the existing per-frame decode path, and embeds 3 frames for each new action. The 4-frame sheets stay in the repo for preview.
+
 ## What 1.1.2 must change
 
 1. Decode frames with `NSData` `alloc` + `initWithBase64EncodedString:options:`, then `UIImage` `imageWithData:`, matching KeyboardStyle.
