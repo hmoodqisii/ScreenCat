@@ -26,11 +26,11 @@ Each cat has its own 30 movement frames and 50 action frames, plus lick / stretc
 ## Add the source
 
 1. jinsb → **Sources** → add `https://hmoodqisii.github.io/ScreenCat`
-2. Install **ScreenCat 1.1.1**
+2. Install **ScreenCat 1.1.2**
 3. Tap **Inject**
 4. Turn on **Enable ScreenCat**
 
-Until this branch is merged, GitHub Pages still serves `main` (old rc1). After merge, refresh the source in jinsb.
+Until this branch is merged, GitHub Pages still serves `main` (1.1.1). After merge, refresh the source in jinsb. The 1.1.1 device log and the bridge audit are in `docs/AUDIT.md`.
 
 ## Gesture map
 

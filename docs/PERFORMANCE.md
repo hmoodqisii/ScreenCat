@@ -46,10 +46,10 @@ Screen sizes used: SE 375×667, standard 393×852, Pro Max 430×932, Air 420×91
 
 These budgets are for this Linux mock. They are not iPhone frame-time budgets.
 
-## Results (measured 2027-01-01, Node v24.24.0, package 1.1.1)
+## Results (measured 2027-01-01, Node v24.24.0, package 1.1.2)
 
 Command: `node --expose-gc tests/perf/run.js`  
-Package: `packages/screen-cat-1.1.1.json`
+Package: `packages/screen-cat-1.1.2.json`
 
 | Test | Result | Measured |
 |---|---|---|

@@ -1,7 +1,7 @@
 {
   "id": "screen-cat",
   "name": "ScreenCat",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "author": "ScreenCat",
   "description": "Five pixel cats on SpringBoard. Off until you enable one.",
   "section": "SpringBoard",

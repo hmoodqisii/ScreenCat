@@ -10,7 +10,7 @@
  *   4 taps island -> show again only if the cat was hidden, not after a full stop
  *   long-press    -> chase finger
  */
-const VERSION = "1.1.1";
+const VERSION = "1.1.2";
 const SPRITES = {};
 const ACCESSORIES = {};
 const PARTICLES = {};
@@ -36,6 +36,8 @@ let hiddenOnly = false, sessionArmed = false, fullStop = false, playMode = false
 let chase = false, chaseX = 0, chaseY = 0;
 let catTaps = [], islandTaps = [], tapTimer = 0;
 let imageCache = {};
+let imageBroken = false;
+let imageErrorLogged = false;
 let lastCharge = null;
 let batteryCache = { level: -1, state: 0, at: -999 };
 let lastImageKey = "";
@@ -71,12 +73,25 @@ function topBand() {
 }
 function catSize() { return Math.max(40, Math.min(112, numPref("size", 64))); }
 function walkSpeed() { return Math.max(1, Math.min(6, numPref("speed", 2))) * persona().speed; }
+function noteImageError(err) {
+    imageBroken = true;
+    if (imageErrorLogged) return;
+    imageErrorLogged = true;
+    log("ScreenCat image:", String(err));
+}
 function imageFromBase64(b64) {
-    if (!b64) return null;
+    if (!b64 || imageBroken) return null;
     try {
-        const data = cls("NSData").dataWithBase64EncodedString_options_(b64, 0);
-        return data ? cls("UIImage").imageWithData_(data) : null;
-    } catch (e) { log("ScreenCat image:", String(e)); return null; }
+        // NSData is a local class in jinsb. Foundation has no +dataWithBase64EncodedString:options:.
+        // KeyboardStyle decodes with alloc + initWithBase64EncodedString:options:, then UIImage imageWithData:.
+        const data = cls("NSData").alloc().initWithBase64EncodedString_options_(b64, 0);
+        const img = data ? cls("UIImage").imageWithData_(data) : null;
+        if (!img) noteImageError("decode failed");
+        return img;
+    } catch (e) {
+        noteImageError(e);
+        return null;
+    }
 }
 function cachedImage(key, b64) {
     if (imageCache[key]) return imageCache[key];
@@ -190,7 +205,7 @@ function pulseIsland() {
         islandFx.setBackgroundColor_(cls("UIColor").clearColor());
         try { islandFx.layer().setBorderWidth_(2); islandFx.layer().setCornerRadius_(band.h / 2); } catch (_) {}
         host.addSubview_(islandFx);
-        whenGone(islandFx, "removeFromSuperview", 0);
+        whenGone(islandFx, "setHidden:", 1);
     }
     islandFx.setHidden_(false);
     fxUntil = tickCount + 16;
@@ -237,7 +252,7 @@ function spawnParticle(kind) {
             particleViews.shift();
         }
         particleViews.push({ view: v, life: 18, vy: kind === "zzz" ? -0.6 : -1.1 });
-        whenGone(v, "removeFromSuperview", 0);
+        whenGone(v, "setHidden:", 1);
     } catch (e) { log("ScreenCat particle:", String(e)); }
 }
 function stepParticles() {
@@ -285,7 +300,7 @@ function teardown() {
     if (islandPad) { try { islandPad.removeFromSuperview(); } catch (_) {} islandPad = null; }
     if (hatView) { try { hatView.removeFromSuperview(); } catch (_) {} hatView = null; }
     if (catView) { try { catView.removeFromSuperview(); } catch (_) {} catView = null; }
-    if (host) { try { host.setHidden_(true); host.removeFromSuperview(); } catch (_) {} host = null; }
+    if (host) { try { host.setHidden_(true); } catch (_) {} host = null; }
     recognizers = [];
     imageCache = {};
     lastImageKey = "";
@@ -326,11 +341,13 @@ function makeHost() {
     let scene = null;
     try { scene = app.windowSceneManager().embeddedDisplayWindowScene(); } catch (_) {}
     const Window = cls("SBFTouchPassThroughWindow") || cls("UIWindow");
-    host = (scene && cls("SBFTouchPassThroughWindow"))
-        ? Window.alloc().call("initWithWindowScene:role:debugName:", scene, null, "ScreenCat")
-        : Window.alloc().initWithFrame_([0, 0, s.w, s.h]);
+    host = null;
+    if (scene) {
+        try { host = Window.alloc().call("initWithWindowScene:", scene); } catch (_) { host = null; }
+    }
+    if (!host) host = Window.alloc().initWithFrame_([0, 0, s.w, s.h]);
     host.call("setFrame:", [0, 0, s.w, s.h]);
-    host.call("setWindowLevel:", 1990);
+    host.call("setWindowLevel:", 100000000);
     host.setBackgroundColor_(cls("UIColor").clearColor());
     host.setHidden_(false);
     whenGone(host, "setHidden:", 1);
@@ -340,7 +357,7 @@ function makeHost() {
     catView.setUserInteractionEnabled_(true);
     catView.setBackgroundColor_(cls("UIColor").clearColor());
     host.addSubview_(catView);
-    whenGone(catView, "removeFromSuperview", 0);
+    whenGone(catView, "setHidden:", 1);
 
     hatView = cls("UIImageView").alloc().initWithFrame_([x, y - 10, size, size * 0.55]);
     hatView.setUserInteractionEnabled_(false);
@@ -353,7 +370,7 @@ function makeHost() {
     islandPad.setUserInteractionEnabled_(true);
     host.addSubview_(islandPad);
 
-    gestureTarget = cls(TARGET).alloc();
+    try { gestureTarget = cls(TARGET).alloc().init(); } catch (_) { gestureTarget = cls(TARGET).alloc(); }
     addTap(catView, "screencat-cat");
     addLongPress(catView, "screencat-hold");
     addTap(islandPad, "screencat-island");
@@ -595,6 +612,8 @@ onPrefs(() => {
     lastPanic = pan;
     imageCache = {};
     lastImageKey = "";
+    imageBroken = false;
+    imageErrorLogged = false;
     sync();
 });
 onSwitch(on => { if (!on) { revertChanges(); teardown(); } else sync(); });

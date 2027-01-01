@@ -1,9 +1,121 @@
 "use strict";
 
 /**
- * Faithful-enough mock of the jinsb SpringBoard JS bridge.
+ * Strict mock of the jinsb SpringBoard JS bridge (jinsb 2.3.2).
+ * Selector names follow Script.m. A method that the real class does not have
+ * throws the same "no method" error the device logged for ScreenCat 1.1.1.
  * This is not SpringBoard and not an iPhone.
  */
+
+// RLLocalClasses.h: these cls() names are local objects of the jinsb app.
+const LOCAL_CLASSES = new Set(["NSData", "NSDate", "NSCalendar"]);
+
+// Methods ScreenCat may send. Anything else throws "no method".
+const METHODS = {
+  "NSData+": ["alloc", "new"],
+  "NSData-": ["initWithBase64EncodedString:options:", "length"],
+  "NSDate+": ["date"],
+  "NSCalendar+": ["currentCalendar"],
+  "NSCalendar-": ["component:fromDate:"],
+  "UIImage+": ["imageWithData:"],
+  "UIImage-": [],
+  "UIColor+": ["clearColor"],
+  "UIDevice+": ["currentDevice"],
+  "UIDevice-": ["setBatteryMonitoringEnabled:", "batteryLevel", "batteryState"],
+  "UIApplication+": ["sharedApplication"],
+  "UIApplication-": ["windowSceneManager"],
+  "SpringBoard+": ["sharedApplication"],
+  "SpringBoard-": ["volumeControl", "windowSceneManager"],
+  "mgr-": ["embeddedDisplayWindowScene"],
+  "UIWindow+": ["alloc"],
+  "SBFTouchPassThroughWindow+": ["alloc"],
+  "UIView+": ["alloc"],
+  "UIImageView+": ["alloc"],
+  "UITapGestureRecognizer+": ["alloc"],
+  "UILongPressGestureRecognizer+": ["alloc"],
+  "UIPanGestureRecognizer+": ["alloc"],
+  "SBCaptureHardwareButton+": ["alloc"],
+  "SBCaptureHardwareButton-": ["init"],
+  "CALayer-": ["setBorderWidth:", "setCornerRadius:"],
+  "SBVolumeControl-": [
+    "respondsToSelector:",
+    "_getMediaVolumeForIAP",
+    "volume",
+    "setVolume:animated:forKeyPress:",
+    "changeVolumeByDelta:",
+  ],
+};
+
+const VIEW_METHODS = [
+  "init",
+  "initWithFrame:",
+  "initWithWindowScene:",
+  "initWithTarget:action:",
+  "setFrame:",
+  "frame",
+  "setHidden:",
+  "isHidden",
+  "hidden",
+  "setAlpha:",
+  "setName:",
+  "name",
+  "state",
+  "setNumberOfTapsRequired:",
+  "setCancelsTouchesInView:",
+  "setDelaysTouchesEnded:",
+  "setMinimumPressDuration:",
+  "setUserInteractionEnabled:",
+  "setBackgroundColor:",
+  "setWindowLevel:",
+  "setEnabled:",
+  "layer",
+  "addSubview:",
+  "removeFromSuperview",
+  "addGestureRecognizer:",
+  "locationInView:",
+  "setImage:",
+];
+
+function methodsFor(obj) {
+  const side = obj.__isClass ? "+" : "-";
+  const own = METHODS[obj.__cls + side] || [];
+  if (!obj.__isClass && VIEW_METHODS.length && /View|Window|Recognizer|Pad|mgr|scene|color|ret|UI/.test(obj.__cls)) {
+    return own.concat(VIEW_METHODS);
+  }
+  if (!obj.__isClass) return own.concat(VIEW_METHODS);
+  return own;
+}
+
+// Script.m selector_for: "_" becomes ":" only for a selector the object responds to.
+function selectorFor(obj, name, argc) {
+  if (name.includes(":") || !name.includes("_")) return name;
+  if (!argc) return name;
+  if (!name.endsWith("_")) return name;
+  const work = name.slice(0, -1) + ":";
+  let lead = 0;
+  while (lead < name.length && name[lead] === "_") lead++;
+  const inner = [];
+  for (let i = lead; i + 1 < name.length; i++) if (name[i] === "_") inner.push(i);
+  if (inner.length < argc - 1) return work;
+  const picked = pick(obj, work, inner, 0, argc - 1);
+  return picked || work;
+}
+
+function pick(obj, work, inner, from, left) {
+  if (!left) return hasMethod(obj, work) ? work : null;
+  let chars = work.split("");
+  for (let i = from; i + left <= inner.length; i++) {
+    chars[inner[i]] = ":";
+    const hit = pick(obj, chars.join(""), inner, i + 1, left - 1);
+    if (hit) return hit;
+    chars[inner[i]] = "_";
+  }
+  return null;
+}
+
+function hasMethod(obj, sel) {
+  return methodsFor(obj).includes(sel);
+}
 
 function createBridge(options = {}) {
   const state = {
@@ -46,6 +158,7 @@ function createBridge(options = {}) {
     switchFns: [],
     bridgeCalls: 0,
     imageDecodes: 0,
+    rejected: [],
     nextId: 1,
   };
 
@@ -90,41 +203,48 @@ function createBridge(options = {}) {
 
   const volumeControl = makeObj("SBVolumeControl");
 
+  function reject(sel) {
+    state.rejected.push(sel);
+    throw new Error("no method " + sel);
+  }
+
   function send(t, sel, a) {
     state.bridgeCalls++;
-    const s = String(sel).replace(/_/g, ":");
+    const resolved = selectorFor(t, String(sel), a.length);
+    if (!hasMethod(t, resolved)) reject(resolved);
+    const s = resolved;
     if (s === "alloc") return makeObj(t.__cls);
-    if (
-      s === "sharedApplication" || s === "sharedInstance" || s === "currentDevice" ||
-      s === "currentCalendar" || s === "date" || s === "clearColor"
-    ) {
-      return makeObj(t.__cls + "." + s);
-    }
+    if (s === "init") return wrap(t);
+    if (s === "sharedApplication") return makeObj(t.__cls === "SpringBoard" ? "SpringBoard" : "UIApplication");
+    if (s === "currentDevice") return makeObj("UIDevice");
+    if (s === "currentCalendar") return makeObj("NSCalendar");
+    if (s === "date") return makeObj("NSDate");
+    if (s === "clearColor") return makeObj("UIColor");
     if (s === "windowSceneManager") return makeObj("mgr");
     if (s === "embeddedDisplayWindowScene") return makeObj("scene");
     if (s === "volumeControl") return volumeControl;
-    if (s.startsWith("initWithFrame") || s.startsWith("initWithWindowScene") || s === "init" || s.startsWith("initWithTarget:action")) {
+    if (s === "initWithFrame:" || s === "initWithWindowScene:" || s === "initWithTarget:action:") {
       if (a[0] && Array.isArray(a[0])) t._frame = a[0].slice();
       return wrap(t);
     }
-    if (s.startsWith("setFrame") || s === "setFrame:") { t._frame = (a[0] || []).slice(); return; }
+    if (s === "setFrame:") { t._frame = (a[0] || []).slice(); return; }
     if (s === "frame") return t._frame.slice();
-    if (s.startsWith("setHidden")) { t._hidden = !!a[0]; return; }
+    if (s === "setHidden:") { t._hidden = !!a[0]; return; }
     if (s === "hidden" || s === "isHidden") return t._hidden;
-    if (s.startsWith("setAlpha")) { t._alpha = Number(a[0]); return; }
-    if (s.startsWith("setName")) { t._name = String(a[0] || ""); return; }
+    if (s === "setAlpha:") { t._alpha = Number(a[0]); return; }
+    if (s === "setName:") { t._name = String(a[0] || ""); return; }
     if (s === "name") return t._name;
     if (s === "state") return t._state;
     if (
-      s.startsWith("setNumberOfTapsRequired") || s.startsWith("setCancelsTouchesInView") ||
-      s.startsWith("setDelaysTouchesEnded") || s.startsWith("setMinimumPressDuration") ||
-      s.startsWith("setUserInteractionEnabled") || s.startsWith("setBackgroundColor") ||
-      s.startsWith("setWindowLevel")
+      s === "setNumberOfTapsRequired:" || s === "setCancelsTouchesInView:" ||
+      s === "setDelaysTouchesEnded:" || s === "setMinimumPressDuration:" ||
+      s === "setUserInteractionEnabled:" || s === "setBackgroundColor:" ||
+      s === "setWindowLevel:"
     ) return;
-    if (s.startsWith("setEnabled")) { t._enabled = !!a[0]; return; }
+    if (s === "setEnabled:") { t._enabled = !!a[0]; return; }
     if (s === "layer") return makeObj("CALayer");
-    if (s.startsWith("setBorderWidth") || s.startsWith("setCornerRadius")) return;
-    if (s === "addSubview:" || s.startsWith("addSubview")) {
+    if (s === "setBorderWidth:" || s === "setCornerRadius:") return;
+    if (s === "addSubview:") {
       const child = rawOf(a[0]);
       if (child) {
         child._superview = t;
@@ -141,7 +261,7 @@ function createBridge(options = {}) {
       t._superview = null;
       return;
     }
-    if (s === "addGestureRecognizer:" || s.startsWith("addGestureRecognizer")) {
+    if (s === "addGestureRecognizer:") {
       const rec = rawOf(a[0]);
       if (rec) {
         rec._view = t;
@@ -150,31 +270,33 @@ function createBridge(options = {}) {
       }
       return;
     }
-    if (s.startsWith("locationInView")) return [state.device.width * 0.4, state.device.height * 0.5];
-    if (s.startsWith("dataWithBase64EncodedString")) {
+    if (s === "locationInView:") return [state.device.width * 0.4, state.device.height * 0.5];
+    if (s === "initWithBase64EncodedString:options:") {
       state.imageDecodes++;
-      return makeObj("NSData", { _b64: a[0] });
+      t._b64 = a[0];
+      return wrap(t);
     }
-    if (s.startsWith("imageWithData")) return makeObj("UIImage", { _data: a[0] });
-    if (s.startsWith("setImage")) { t._image = a[0]; return; }
-    if (s.startsWith("component:fromDate") || s.startsWith("component")) return state.hour;
-    if (s.startsWith("setBatteryMonitoringEnabled")) return;
+    if (s === "length") return (t._b64 || "").length;
+    if (s === "imageWithData:") return makeObj("UIImage", { _data: a[0] });
+    if (s === "setImage:") { t._image = a[0]; return; }
+    if (s === "component:fromDate:") return state.hour;
+    if (s === "setBatteryMonitoringEnabled:") return;
     if (s === "batteryLevel") return state.batteryLevel;
     if (s === "batteryState") return state.batteryState;
-    if (s.startsWith("respondsToSelector")) {
+    if (s === "respondsToSelector:") {
       const want = String(a[0] || "");
       return ["_getMediaVolumeForIAP", "setVolume:animated:forKeyPress:", "volume", "changeVolumeByDelta:"].includes(want);
     }
     if (s === "_getMediaVolumeForIAP" || s === "volume") return state.volume;
-    if (s.startsWith("setVolume:animated:forKeyPress") || s.startsWith("setVolume")) {
+    if (s === "setVolume:animated:forKeyPress:") {
       state.volume = Math.max(0, Math.min(1, Number(a[0])));
       return;
     }
-    if (s.startsWith("changeVolumeByDelta")) {
+    if (s === "changeVolumeByDelta:") {
       state.volume = Math.max(0, Math.min(1, state.volume + Number(a[0])));
       return;
     }
-    return makeObj("ret");
+    reject(s);
   }
 
   function liveViews() {
@@ -242,14 +364,22 @@ function createBridge(options = {}) {
           state.timers.push(timer);
           return () => { timer.cancelled = true; };
         },
-        whenGone: (obj, sel, arg) => { state.gone.push({ obj, sel, arg }); },
+        whenGone: (obj, sel, arg) => {
+          const name = String(sel);
+          // Hook.m always sends the dead-man selector with one integer argument.
+          if (!name.endsWith(":")) throw new Error("whenGone selector must take one argument: " + name);
+          state.gone.push({ obj, sel: name, arg });
+        },
         views: (name) => state.views.filter((v) => v.__cls === name && !v._removed).map(wrap),
         hook: (c, sel, fn) => { state.hooks.push({ c, sel, fn }); return true; },
-        cls: (name) => makeObj(name, { __isClass: true }),
+        cls: (name) => {
+          if (name === "SBFTouchPassThroughWindow") return null;
+          return makeObj(name, { __isClass: true, __local: LOCAL_CLASSES.has(name) });
+        },
       };
     },
   };
   return api;
 }
 
-module.exports = { createBridge };
+module.exports = { createBridge, selectorFor, LOCAL_CLASSES };
